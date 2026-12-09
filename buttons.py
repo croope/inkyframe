@@ -7,7 +7,7 @@ buttons.py — long-running listener for the Inky Impression's four buttons.
     C — toggle now playing (Music Assistant album art) and photos
     D — toggle auto-advance to a new image every AUTO_ADVANCE_SECONDS (photo / artwork modes)
 
-Run it as a service alongside the timer-driven main.py (see README/systemd).
+Run it as a service; it also keeps the clock, calendar and other screens fresh, so no timer is needed.
 """
 
 import signal
@@ -76,12 +76,20 @@ def _advance() -> None:
         _busy.release()
 
 
-def _auto_advance_loop() -> None:
+def _refresh_loop() -> None:
+    """Advance images while auto-advance is on; periodically refresh the other screens."""
     while True:
         time.sleep(5)
-        if (frame_state.get_auto_advance()
-                and time.monotonic() - _last_render >= config.AUTO_ADVANCE_SECONDS):
-            _advance()
+        mode    = frame_state.get_mode()
+        elapsed = time.monotonic() - _last_render
+        try:
+            if mode in _AUTO_MODES:
+                if frame_state.get_auto_advance() and elapsed >= config.AUTO_ADVANCE_SECONDS:
+                    _advance()
+            elif elapsed >= config.MODE_REFRESH_SECONDS.get(mode, 900):
+                _rerender()
+        except Exception as exc:
+            print(f"Refresh failed: {exc!r}")
 
 
 def on_toggle_orientation() -> None:
@@ -134,7 +142,7 @@ def run() -> None:
         buttons.append(btn)
 
     print("Listening for button presses.")
-    threading.Thread(target=_auto_advance_loop, daemon=True).start()
+    threading.Thread(target=_refresh_loop, daemon=True).start()
     signal.pause()
 
 

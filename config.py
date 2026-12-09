@@ -67,6 +67,15 @@ MODE_CYCLE = ["photo", "dashboard", "nowplaying", "clock", "calendar", "quote", 
 # Pimoroni recommend at least 180s between refreshes to protect the panel.
 AUTO_ADVANCE_SECONDS = 180
 
+# Seconds between automatic refreshes of the non-photo screens
+MODE_REFRESH_SECONDS = {
+    "dashboard":  900,
+    "nowplaying": 180,
+    "clock":      300,
+    "calendar":   900,
+    "quote":      21600,
+}
+
 # Google Calendar: Settings -> the calendar -> "Secret address in iCal format".
 # Treat these URLs like passwords; set via env var or keep them out of git.
 CALENDAR_ICS_URLS = [u for u in os.environ.get("CALENDAR_ICS_URLS", "").split() if u]
