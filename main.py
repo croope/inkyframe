@@ -37,8 +37,10 @@ from PIL import Image, ImageEnhance, ImageOps
 
 import artwork
 import config
+import dashboard
 import frame_state
 import gallery
+import homeassistant
 import layouts
 import metadata
 import weather
@@ -170,7 +172,23 @@ def render_to_display(display, photo_path: Path, is_artwork: bool) -> None:
     # -----------------------------------------------------------------------
     # Push to display
     # -----------------------------------------------------------------------
+    _push(display, final)
 
+    print(f"Done.  Caption: {caption_text!r}")
+
+
+def render_dashboard(display) -> None:
+    """Render the Home Assistant weather/heating screen and push it to the display."""
+    config.FRAME_ORIENTATION = frame_state.get_orientation()
+    width, height = display.width, display.height
+    if config.FRAME_ORIENTATION == "portrait":
+        width, height = height, width
+
+    _push(display, dashboard.render(homeassistant.get_dashboard_data(), width, height))
+    print("Done.  Dashboard")
+
+
+def _push(display, final: Image.Image) -> None:
     # I messed up and installed the screen upside own in the frame so rotate 180 only landscape
     #if config.FRAME_ORIENTATION == "landscape":
     final = final.rotate(180, expand=True)
@@ -183,13 +201,17 @@ def render_to_display(display, photo_path: Path, is_artwork: bool) -> None:
     display.set_image(final)
     display.show()
 
-    print(f"Done.  Caption: {caption_text!r}")
-
 
 def main() -> None:
     # Initialise display first so we fail fast if the hardware isn't present
     from inky.auto import auto  # type: ignore
     display = auto()
+
+    # In dashboard mode the timer just refreshes the dashboard
+    if frame_state.get_mode() == "dashboard":
+        with display_lock():
+            render_dashboard(display)
+        return
 
     photo_path = gallery.next_photo()
     is_artwork = photo_path is None

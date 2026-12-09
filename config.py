@@ -1,3 +1,4 @@
+import os
 from pathlib import Path
 
 # ---------------------------------------------------------------------------
@@ -34,6 +35,23 @@ LOCK_FILE         = Path("/tmp/photoframe.lock")
 # ---------------------------------------------------------------------------
 
 BUTTON_PINS = {"A": 5, "B": 6, "C": 25, "D": 24}
+
+# ---------------------------------------------------------------------------
+# Home Assistant dashboard mode
+#   Create a long-lived token in HA: Profile -> Security -> Long-lived access tokens
+#   and export it as HA_TOKEN in the service environment (don't commit it).
+# ---------------------------------------------------------------------------
+
+HA_URL            = "http://homeassistant.local:8123"
+HA_TOKEN          = os.environ.get("HA_TOKEN", "")
+HA_MOCK           = True   # True = fake data, for working away from home
+HA_WEATHER_ENTITY = "weather.home"
+HA_CLIMATE_ENTITIES = {     # label shown on the frame -> climate entity id
+    "Living Room": "climate.living_room",
+    "Office":     "climate.bedroom",
+    "Bedroom":     "climate.snug",
+    "Baby room": "climate.study"
+}
 
 # ---------------------------------------------------------------------------
 # Overlays
@@ -75,7 +93,7 @@ LONGITUDE = 1.1608
 # ---------------------------------------------------------------------------
 
 WEATHER_API_KEY  = "73e8204fa13a6049e07f1b4609cd778b"           # Your API key
-WEATHER_LOCATION = "Ipswich,GB"  # City name accepted by OWM
+WEATHER_LOCATION = "Cambridge,GB"  # City name accepted by OWM
 WEATHER_UNITS    = "metric"     # "metric" (°C) or "imperial" (°F)
 
 # ---------------------------------------------------------------------------
