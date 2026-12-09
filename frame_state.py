@@ -34,7 +34,7 @@ def toggle_orientation() -> str:
     return new
 
 
-MODES = ("photo", "dashboard", "nowplaying")
+MODES = ("photo", "dashboard", "nowplaying", "clock", "calendar", "quote", "artwork")
 
 
 def get_mode() -> str:
@@ -48,7 +48,9 @@ def set_mode(mode: str) -> str:
 
 
 def cycle_mode() -> str:
-    return set_mode(MODES[(MODES.index(get_mode()) + 1) % len(MODES)])
+    cycle   = [m for m in config.MODE_CYCLE if m in MODES] or ["photo"]
+    current = get_mode()
+    return set_mode(cycle[(cycle.index(current) + 1) % len(cycle)] if current in cycle else cycle[0])
 
 
 def toggle_nowplaying() -> str:

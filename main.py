@@ -35,7 +35,9 @@ register_heif_opener()
 
 from PIL import Image, ImageEnhance, ImageOps
 
+import agenda
 import artwork
+import clockface
 import config
 import dashboard
 import frame_state
@@ -44,6 +46,7 @@ import homeassistant
 import layouts
 import metadata
 import nowplaying
+import quotes
 import weather
 
 
@@ -178,24 +181,24 @@ def render_to_display(display, photo_path: Path, is_artwork: bool) -> None:
     print(f"Done.  Caption: {caption_text!r}")
 
 
-def render_dashboard(display) -> None:
-    """Render the Home Assistant weather/heating screen and push it to the display."""
+def _canvas_size(display) -> tuple[int, int]:
     config.FRAME_ORIENTATION = frame_state.get_orientation()
     width, height = display.width, display.height
     if config.FRAME_ORIENTATION == "portrait":
         width, height = height, width
+    return width, height
 
+
+def render_dashboard(display) -> None:
+    """Render the Home Assistant weather/heating screen and push it to the display."""
+    width, height = _canvas_size(display)
     _push(display, dashboard.render(homeassistant.get_dashboard_data(), width, height))
     print("Done.  Dashboard")
 
 
 def render_nowplaying(display) -> None:
     """Render the Music Assistant now-playing screen and push it to the display."""
-    config.FRAME_ORIENTATION = frame_state.get_orientation()
-    width, height = display.width, display.height
-    if config.FRAME_ORIENTATION == "portrait":
-        width, height = height, width
-
+    width, height = _canvas_size(display)
     data = homeassistant.get_now_playing()
     if data.get("art") is not None:
         data["art"] = _apply_warmth_boost(data["art"])
@@ -203,14 +206,49 @@ def render_nowplaying(display) -> None:
     print(f"Done.  Now playing: {data.get('title')!r}")
 
 
+def render_clock(display) -> None:
+    width, height = _canvas_size(display)
+    _push(display, clockface.render(width, height, weather.get_weather()))
+    print("Done.  Clock")
+
+
+def render_calendar(display) -> None:
+    width, height = _canvas_size(display)
+    _push(display, agenda.render(agenda.get_events(), width, height))
+    print("Done.  Calendar")
+
+
+def render_quote(display) -> None:
+    width, height = _canvas_size(display)
+    quote = quotes.get_quote_of_the_day()
+    _push(display, quotes.render(quote, width, height))
+    print(f"Done.  Quote: {quote[0]!r}")
+
+
+def render_artwork(display) -> None:
+    path = artwork.get_artwork()
+    if path is None:
+        width, height = _canvas_size(display)
+        _push(display, nowplaying.render({"error": "No artwork in ARTWORK_DIR"}, width, height))
+        return
+    render_to_display(display, path, True)
+
+
+_MODES = {
+    "dashboard":  render_dashboard,
+    "nowplaying": render_nowplaying,
+    "clock":      render_clock,
+    "calendar":   render_calendar,
+    "quote":      render_quote,
+    "artwork":    render_artwork,
+}
+
+
 def render_mode(display, mode: str) -> bool:
     """Render a non-photo mode; return False if mode is "photo"."""
-    if mode == "dashboard":
-        render_dashboard(display)
-    elif mode == "nowplaying":
-        render_nowplaying(display)
-    else:
+    if mode not in _MODES:
         return False
+    _MODES[mode](display)
     return True
 
 

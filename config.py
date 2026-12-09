@@ -34,7 +34,7 @@ LOCK_FILE         = Path("/tmp/photoframe.lock")
 #   Older Inky Impression 4"/5.7"/7.3": A=5, B=6, C=16, D=24
 # ---------------------------------------------------------------------------
 
-BUTTON_PINS = {"A": 5, "B": 6, "C": 25, "D": 24}
+BUTTON_PINS = {"A": 5, "B": 6, "C": 16, "D": 24}
 
 # ---------------------------------------------------------------------------
 # Home Assistant dashboard mode
@@ -44,7 +44,7 @@ BUTTON_PINS = {"A": 5, "B": 6, "C": 25, "D": 24}
 
 HA_URL            = "http://homeassistant.local:8123"
 HA_TOKEN          = os.environ.get("HA_TOKEN", "")
-HA_MOCK           = True   # True = fake data, for working away from home
+HA_MOCK           = True   # True = fake data (also for the calendar), for working away from home
 HA_WEATHER_ENTITY = "weather.home"
 HA_CLIMATE_ENTITIES = {     # label shown on the frame -> climate entity id
     "Living Room": "climate.living_room",
@@ -55,6 +55,21 @@ HA_CLIMATE_ENTITIES = {     # label shown on the frame -> climate entity id
 
 # Music Assistant players as exposed in HA; the first one that is playing is shown
 HA_MEDIA_PLAYERS = ["media_player.living_room_denon_avr_x1700h"]
+
+# ---------------------------------------------------------------------------
+# Extra screens
+# ---------------------------------------------------------------------------
+
+# Modes the B button steps through, in order
+MODE_CYCLE = ["photo", "dashboard", "nowplaying", "clock", "calendar", "quote", "artwork"]
+
+# Google Calendar: Settings -> the calendar -> "Secret address in iCal format".
+# Treat these URLs like passwords; set via env var or keep them out of git.
+CALENDAR_ICS_URLS = [u for u in os.environ.get("CALENDAR_ICS_URLS", "").split() if u]
+CALENDAR_DAYS     = 7
+
+# Optional own quotes, one "quote | author" per line (built-in list used if missing)
+QUOTES_FILE = Path("/home/croope/quotes.txt")
 
 # ---------------------------------------------------------------------------
 # Overlays

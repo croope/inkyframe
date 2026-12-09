@@ -3,6 +3,10 @@ Pillow>=10.0.0
 inky[rpi]>=1.3.0
 gpiozero>=2.0
 
+# Calendar mode (Google Calendar secret iCal URL)
+icalendar>=5.0
+recurring-ical-events>=2.0
+
 # Optional — install for the features you want:
 
 # HEIC / HEIF support (uncomment register_heif_opener() in main.py too)
