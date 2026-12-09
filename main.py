@@ -151,34 +151,23 @@ def render_to_display(display, photo_path: Path, is_artwork: bool) -> None:
     print(
         f"Orient: {meta['orientation']}  "
         f"Faces: {meta['face_count']}  "
-        f"Date: {meta.get('exif_date') or '—'}  "
-        f"Location: {meta.get('location') or '—'}"
+        f"Date: {meta.get('exif_date') or '—'}"
     )
-
-    # -----------------------------------------------------------------------
-    # Caption and weather
-    # -----------------------------------------------------------------------
-    if is_artwork:
-        caption_text = photo_path.stem.replace("_", " ").title()
-    else:
-        caption_text = metadata.build_caption(meta)
-
-    weather_text = weather.get_weather()
 
     # -----------------------------------------------------------------------
     # Render
     # -----------------------------------------------------------------------
     if is_artwork:
-        final = layouts.artwork_layout(img, width, height, caption_text)
+        final = layouts.gallery_layout(img, width, height)
     else:
-        final = layouts.render(img, meta, caption_text, weather_text, width, height)
+        final = layouts.render(img, meta, width, height)
 
     # -----------------------------------------------------------------------
     # Push to display
     # -----------------------------------------------------------------------
     _push(display, final)
 
-    print(f"Done.  Caption: {caption_text!r}")
+    print("Done.")
 
 
 def _canvas_size(display) -> tuple[int, int]:

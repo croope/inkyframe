@@ -79,12 +79,8 @@ QUOTES_FILE = Path("/home/croope/quotes.txt")
 # Overlays
 # ---------------------------------------------------------------------------
 
-SHOW_WEATHER   = True   # Requires WEATHER_API_KEY and WEATHER_LOCATION below
-SHOW_CLOCK     = True   # Tiny clock in top-right corner
-SHOW_DATE      = True    # EXIF date in caption
-SHOW_LOCATION  = True    # GPS-derived place name in caption (needs internet or
-                         # the optional reverse_geocoder package)
-SHOW_FILENAME  = False   # Show filename stem as fallback caption
+SHOW_WEATHER   = True   # Weather on the clock screen; needs WEATHER_API_KEY and WEATHER_LOCATION below
+SHOW_CLOCK     = False   # Tiny clock in top-right corner of photos
 
 # ---------------------------------------------------------------------------
 # Features
@@ -125,7 +121,6 @@ WEATHER_UNITS    = "metric"     # "metric" (°C) or "imperial" (°F)
 FONT      = "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"
 FONT_BOLD = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
 
-FONT_SIZE_CAPTION = 22
 FONT_SIZE_SMALL   = 16
 
 # ---------------------------------------------------------------------------
@@ -133,7 +128,6 @@ FONT_SIZE_SMALL   = 16
 # ---------------------------------------------------------------------------
 
 MARGIN         = 36
-CAPTION_HEIGHT = 48
 
 # ---------------------------------------------------------------------------
 # Supported image extensions
