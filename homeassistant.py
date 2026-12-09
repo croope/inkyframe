@@ -12,6 +12,8 @@ import json
 import urllib.request
 from typing import Optional
 
+from PIL import Image
+
 import config
 
 _CONDITIONS = {
@@ -80,6 +82,64 @@ def mock_data() -> dict:
         ],
         "error": None,
     }
+
+
+def mock_now_playing() -> dict:
+    from PIL import Image, ImageDraw
+    art = Image.new("RGB", (600, 600), (70, 110, 160))
+    ImageDraw.Draw(art).ellipse((100, 100, 500, 500), fill=(230, 180, 60))
+    return {
+        "state": "playing", "title": "Here Comes the Sun", "artist": "The Beatles",
+        "album": "Abbey Road", "art": art, "error": None,
+    }
+
+
+def _fetch_image(url: str):
+    from io import BytesIO
+    from urllib.parse import urljoin
+
+    base = config.HA_URL.rstrip("/")
+    url  = urljoin(base + "/", url)
+    headers = {}
+    # Only send the token to Home Assistant itself
+    if url.startswith(base):
+        headers["Authorization"] = f"Bearer {config.HA_TOKEN}"
+    req = urllib.request.Request(url, headers=headers)
+    with urllib.request.urlopen(req, timeout=10) as resp:
+        return Image.open(BytesIO(resp.read(15_000_000))).convert("RGB")
+
+
+def get_now_playing() -> dict:
+    """Return {"state", "title", "artist", "album", "art": PIL image | None, "error"}."""
+    if config.HA_MOCK:
+        return mock_now_playing()
+
+    result: dict = {"state": "idle", "title": None, "artist": None, "album": None,
+                    "art": None, "error": None}
+    if not config.HA_TOKEN:
+        result["error"] = "HA_TOKEN not set"
+        return result
+
+    try:
+        states = [_get_state(e) for e in config.HA_MEDIA_PLAYERS]
+    except Exception as exc:
+        result["error"] = f"Home Assistant unreachable ({type(exc).__name__})"
+        return result
+
+    chosen = next((s for s in states if s.get("state") == "playing"), None) \
+          or next((s for s in states if s.get("state") == "paused"), None)
+    if chosen is None:
+        return result
+
+    attrs = chosen.get("attributes", {})
+    result.update(state=chosen["state"], title=attrs.get("media_title"),
+                  artist=attrs.get("media_artist"), album=attrs.get("media_album_name"))
+    if attrs.get("entity_picture"):
+        try:
+            result["art"] = _fetch_image(attrs["entity_picture"])
+        except Exception:
+            pass  # fall back to a text-only screen
+    return result
 
 
 def get_dashboard_data() -> dict:

@@ -43,6 +43,7 @@ import gallery
 import homeassistant
 import layouts
 import metadata
+import nowplaying
 import weather
 
 
@@ -188,6 +189,31 @@ def render_dashboard(display) -> None:
     print("Done.  Dashboard")
 
 
+def render_nowplaying(display) -> None:
+    """Render the Music Assistant now-playing screen and push it to the display."""
+    config.FRAME_ORIENTATION = frame_state.get_orientation()
+    width, height = display.width, display.height
+    if config.FRAME_ORIENTATION == "portrait":
+        width, height = height, width
+
+    data = homeassistant.get_now_playing()
+    if data.get("art") is not None:
+        data["art"] = _apply_warmth_boost(data["art"])
+    _push(display, nowplaying.render(data, width, height))
+    print(f"Done.  Now playing: {data.get('title')!r}")
+
+
+def render_mode(display, mode: str) -> bool:
+    """Render a non-photo mode; return False if mode is "photo"."""
+    if mode == "dashboard":
+        render_dashboard(display)
+    elif mode == "nowplaying":
+        render_nowplaying(display)
+    else:
+        return False
+    return True
+
+
 def _push(display, final: Image.Image) -> None:
     # I messed up and installed the screen upside own in the frame so rotate 180 only landscape
     #if config.FRAME_ORIENTATION == "landscape":
@@ -207,10 +233,11 @@ def main() -> None:
     from inky.auto import auto  # type: ignore
     display = auto()
 
-    # In dashboard mode the timer just refreshes the dashboard
-    if frame_state.get_mode() == "dashboard":
+    # In dashboard / now-playing mode the timer just refreshes that screen
+    mode = frame_state.get_mode()
+    if mode != "photo":
         with display_lock():
-            render_dashboard(display)
+            render_mode(display, mode)
         return
 
     photo_path = gallery.next_photo()

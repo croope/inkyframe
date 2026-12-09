@@ -3,7 +3,8 @@
 buttons.py — long-running listener for the Inky Impression's four buttons.
 
     A — toggle portrait / landscape and re-render
-    B — toggle between photos and the Home Assistant weather/heating dashboard
+    B — cycle photos / Home Assistant dashboard / now playing
+    C — toggle now playing (Music Assistant album art) and photos
 
 Run it as a service alongside the timer-driven main.py (see README/systemd).
 """
@@ -39,10 +40,9 @@ def _rerender() -> None:
     if not _busy.acquire(blocking=False):
         return
     try:
-        if frame_state.get_mode() == "dashboard":
-            with photoframe.display_lock():
-                photoframe.render_dashboard(_display)
-            return
+        with photoframe.display_lock():
+            if photoframe.render_mode(_display, frame_state.get_mode()):
+                return
 
         path, is_artwork = _current()
         if path is None:
@@ -61,16 +61,24 @@ def on_toggle_orientation() -> None:
     _rerender()
 
 
-def on_toggle_mode() -> None:
+def on_cycle_mode() -> None:
     if _busy.locked():
         return
-    print(f"Mode -> {frame_state.toggle_mode()}")
+    print(f"Mode -> {frame_state.cycle_mode()}")
+    _rerender()
+
+
+def on_toggle_nowplaying() -> None:
+    if _busy.locked():
+        return
+    print(f"Mode -> {frame_state.toggle_nowplaying()}")
     _rerender()
 
 
 ACTIONS = {
     "A": on_toggle_orientation,
-    "B": on_toggle_mode,
+    "B": on_cycle_mode,
+    "C": on_toggle_nowplaying,
 }
 
 

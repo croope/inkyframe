@@ -53,6 +53,9 @@ HA_CLIMATE_ENTITIES = {     # label shown on the frame -> climate entity id
     "Baby room": "climate.study"
 }
 
+# Music Assistant players as exposed in HA; the first one that is playing is shown
+HA_MEDIA_PLAYERS = ["media_player.living_room_denon_avr_x1700h"]
+
 # ---------------------------------------------------------------------------
 # Overlays
 # ---------------------------------------------------------------------------

@@ -34,12 +34,22 @@ def toggle_orientation() -> str:
     return new
 
 
+MODES = ("photo", "dashboard", "nowplaying")
+
+
 def get_mode() -> str:
-    """Return "photo" or "dashboard"."""
-    return "dashboard" if _load().get("mode") == "dashboard" else "photo"
+    mode = _load().get("mode")
+    return mode if mode in MODES else "photo"
 
 
-def toggle_mode() -> str:
-    new = "photo" if get_mode() == "dashboard" else "dashboard"
-    _save({**_load(), "mode": new})
-    return new
+def set_mode(mode: str) -> str:
+    _save({**_load(), "mode": mode})
+    return mode
+
+
+def cycle_mode() -> str:
+    return set_mode(MODES[(MODES.index(get_mode()) + 1) % len(MODES)])
+
+
+def toggle_nowplaying() -> str:
+    return set_mode("photo" if get_mode() == "nowplaying" else "nowplaying")
