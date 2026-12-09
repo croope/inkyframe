@@ -5,10 +5,10 @@ from pathlib import Path
 # Paths
 # ---------------------------------------------------------------------------
 
-PHOTO_DIR   = Path("~/Pictures")
-ARTWORK_DIR = Path("~/Artwork")
-STATE_FILE  = Path("~/.photoframe_state.json")
-DB_FILE     = Path("~/.photoframe.db")
+PHOTO_DIR   = Path("~/Pictures").expanduser()
+ARTWORK_DIR = Path("~/Artwork").expanduser()
+STATE_FILE  = Path("~/.photoframe_state.json").expanduser()
+DB_FILE     = Path("~/.photoframe.db").expanduser()
 
 # ---------------------------------------------------------------------------
 # Display style
@@ -25,7 +25,7 @@ STYLE = "auto"
 # ---------------------------------------------------------------------------
 
 FRAME_ORIENTATION = "portrait"   # default; the orientation button overrides it
-ORIENTATION_FILE  = Path("~/.photoframe_orientation.json")
+ORIENTATION_FILE  = Path("~/.photoframe_orientation.json").expanduser()
 LOCK_FILE         = Path("/tmp/photoframe.lock")
 
 # ---------------------------------------------------------------------------
@@ -73,7 +73,7 @@ CALENDAR_ICS_URLS = [u for u in os.environ.get("CALENDAR_ICS_URLS", "").split() 
 CALENDAR_DAYS     = 7
 
 # Optional own quotes, one "quote | author" per line (built-in list used if missing)
-QUOTES_FILE = Path("~/quotes.txt")
+QUOTES_FILE = Path("~/quotes.txt").expanduser()
 
 # ---------------------------------------------------------------------------
 # Overlays
