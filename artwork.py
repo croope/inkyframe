@@ -17,7 +17,7 @@ from typing import Optional
 
 import config
 
-_STATE_FILE = Path("/home/chris/.photoframe_artwork.json")
+_STATE_FILE = Path("/home/croope/.photoframe_artwork.json")
 
 
 def get_artwork() -> Optional[Path]:
@@ -45,6 +45,12 @@ def get_artwork() -> Optional[Path]:
 
     _save_last(str(chosen))
     return chosen
+
+
+def current_artwork() -> Optional[Path]:
+    """Return the artwork most recently shown, if it still exists."""
+    last = _load_last()
+    return Path(last) if last and Path(last).exists() else None
 
 
 def _load_last() -> str:

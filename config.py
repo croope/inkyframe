@@ -4,10 +4,10 @@ from pathlib import Path
 # Paths
 # ---------------------------------------------------------------------------
 
-PHOTO_DIR   = Path("/home/chris/Strawsons")
-ARTWORK_DIR = Path("/home/chris/Artwork")
-STATE_FILE  = Path("/home/chris/.photoframe_state.json")
-DB_FILE     = Path("/home/chris/.photoframe.db")
+PHOTO_DIR   = Path("/home/croope/Loopy")
+ARTWORK_DIR = Path("/home/croope/Artwork")
+STATE_FILE  = Path("/home/croope/.photoframe_state.json")
+DB_FILE     = Path("/home/croope/.photoframe.db")
 
 # ---------------------------------------------------------------------------
 # Display style
@@ -23,7 +23,17 @@ STYLE = "auto"
 #   "portrait"  — frame is rotated 90° so it is taller than wide
 # ---------------------------------------------------------------------------
 
-FRAME_ORIENTATION = "portrait"
+FRAME_ORIENTATION = "portrait"   # default; the orientation button overrides it
+ORIENTATION_FILE  = Path("/home/croope/.photoframe_orientation.json")
+LOCK_FILE         = Path("/tmp/photoframe.lock")
+
+# ---------------------------------------------------------------------------
+# Buttons (BCM GPIO numbers, active low)
+#   Inky Impression 7.3" (2025): A=5, B=6, C=25, D=24
+#   Older Inky Impression 4"/5.7"/7.3": A=5, B=6, C=16, D=24
+# ---------------------------------------------------------------------------
+
+BUTTON_PINS = {"A": 5, "B": 6, "C": 25, "D": 24}
 
 # ---------------------------------------------------------------------------
 # Overlays

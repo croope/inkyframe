@@ -63,6 +63,14 @@ def _save_state(playlist: List[Path], index: int, recent: List[str]) -> None:
 # Public API
 # ---------------------------------------------------------------------------
 
+def current_photo() -> Path | None:
+    """Return the photo most recently returned by next_photo(), if it still exists."""
+    _, _, recent = _load_state()
+    if recent and Path(recent[-1]).exists():
+        return Path(recent[-1])
+    return None
+
+
 def next_photo() -> Path | None:
     """
     Return the next photo path from the shuffled playlist, or None if the

@@ -1,11 +1,12 @@
 # Core — always required
 Pillow>=10.0.0
 inky[rpi]>=1.3.0
+gpiozero>=2.0
 
 # Optional — install for the features you want:
 
 # HEIC / HEIF support (uncomment register_heif_opener() in main.py too)
-# pillow-heif>=0.13.0
+pillow-heif>=0.13.0
 
 # Face detection (enables FACE_DETECTION in config.py)
 # opencv-python>=4.8.0

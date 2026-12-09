@@ -37,6 +37,7 @@ from PIL import Image, ImageEnhance, ImageOps
 
 import artwork
 import config
+import frame_state
 import gallery
 import layouts
 import metadata
@@ -92,10 +93,28 @@ def _apply_warmth_boost(img: Image.Image) -> Image.Image:
 # Entry point
 # ---------------------------------------------------------------------------
 
-def main() -> None:
-    # Initialise display first so we fail fast if the hardware isn't present
-    from inky.auto import auto  # type: ignore
-    display = auto()
+def display_lock():
+    """Serialise display refreshes between the timer run and the button listener."""
+    import fcntl
+    from contextlib import contextmanager
+
+    @contextmanager
+    def _lock():
+        with open(config.LOCK_FILE, "w") as f:
+            fcntl.flock(f, fcntl.LOCK_EX)
+            try:
+                yield
+            finally:
+                fcntl.flock(f, fcntl.LOCK_UN)
+
+    return _lock()
+
+
+def render_to_display(display, photo_path: Path, is_artwork: bool) -> None:
+    """Render photo_path for the current frame orientation and push it to the display."""
+    # Orientation may have been toggled by a button since config was loaded
+    config.FRAME_ORIENTATION = frame_state.get_orientation()
+
     width   = display.width
     height  = display.height
 
@@ -106,24 +125,6 @@ def main() -> None:
 
     # Ensure the metadata cache table exists
     metadata.init_db()
-
-    # -----------------------------------------------------------------------
-    # Pick an image
-    # -----------------------------------------------------------------------
-    photo_path = gallery.next_photo()
-    is_artwork = photo_path is None
-
-    if is_artwork:
-        photo_path = artwork.get_artwork()
-
-    if photo_path is None:
-        print(
-            "No photos found in PHOTO_DIR and no artwork found in ARTWORK_DIR.\n"
-            f"  PHOTO_DIR   = {config.PHOTO_DIR}\n"
-            f"  ARTWORK_DIR = {config.ARTWORK_DIR}\n"
-            "Add some images and try again."
-        )
-        sys.exit(1)
 
     print(f"Image : {photo_path}")
 
@@ -183,6 +184,30 @@ def main() -> None:
     display.show()
 
     print(f"Done.  Caption: {caption_text!r}")
+
+
+def main() -> None:
+    # Initialise display first so we fail fast if the hardware isn't present
+    from inky.auto import auto  # type: ignore
+    display = auto()
+
+    photo_path = gallery.next_photo()
+    is_artwork = photo_path is None
+
+    if is_artwork:
+        photo_path = artwork.get_artwork()
+
+    if photo_path is None:
+        print(
+            "No photos found in PHOTO_DIR and no artwork found in ARTWORK_DIR.\n"
+            f"  PHOTO_DIR   = {config.PHOTO_DIR}\n"
+            f"  ARTWORK_DIR = {config.ARTWORK_DIR}\n"
+            "Add some images and try again."
+        )
+        sys.exit(1)
+
+    with display_lock():
+        render_to_display(display, photo_path, is_artwork)
 
 
 if __name__ == "__main__":
