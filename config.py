@@ -63,6 +63,10 @@ HA_MEDIA_PLAYERS = ["media_player.living_room_denon_avr_x1700h"]
 # Modes the B button steps through, in order
 MODE_CYCLE = ["photo", "dashboard", "nowplaying", "clock", "calendar", "quote", "artwork"]
 
+# D button: seconds between new images in photo / artwork mode while auto-advance is on.
+# Pimoroni recommend at least 180s between refreshes to protect the panel.
+AUTO_ADVANCE_SECONDS = 180
+
 # Google Calendar: Settings -> the calendar -> "Secret address in iCal format".
 # Treat these URLs like passwords; set via env var or keep them out of git.
 CALENDAR_ICS_URLS = [u for u in os.environ.get("CALENDAR_ICS_URLS", "").split() if u]

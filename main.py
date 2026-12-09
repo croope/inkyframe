@@ -266,6 +266,21 @@ def _push(display, final: Image.Image) -> None:
     display.show()
 
 
+def render_next_photo(display) -> bool:
+    """Advance the playlist (falling back to artwork) and render; False if nothing to show."""
+    photo_path = gallery.next_photo()
+    is_artwork = photo_path is None
+
+    if is_artwork:
+        photo_path = artwork.get_artwork()
+
+    if photo_path is None:
+        return False
+
+    render_to_display(display, photo_path, is_artwork)
+    return True
+
+
 def main() -> None:
     # Initialise display first so we fail fast if the hardware isn't present
     from inky.auto import auto  # type: ignore
@@ -278,13 +293,10 @@ def main() -> None:
             render_mode(display, mode)
         return
 
-    photo_path = gallery.next_photo()
-    is_artwork = photo_path is None
+    with display_lock():
+        shown = render_next_photo(display)
 
-    if is_artwork:
-        photo_path = artwork.get_artwork()
-
-    if photo_path is None:
+    if not shown:
         print(
             "No photos found in PHOTO_DIR and no artwork found in ARTWORK_DIR.\n"
             f"  PHOTO_DIR   = {config.PHOTO_DIR}\n"
@@ -292,9 +304,6 @@ def main() -> None:
             "Add some images and try again."
         )
         sys.exit(1)
-
-    with display_lock():
-        render_to_display(display, photo_path, is_artwork)
 
 
 if __name__ == "__main__":

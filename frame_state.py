@@ -34,6 +34,16 @@ def toggle_orientation() -> str:
     return new
 
 
+def get_auto_advance() -> bool:
+    return bool(_load().get("auto_advance"))
+
+
+def toggle_auto_advance() -> bool:
+    new = not get_auto_advance()
+    _save({**_load(), "auto_advance": new})
+    return new
+
+
 MODES = ("photo", "dashboard", "nowplaying", "clock", "calendar", "quote", "artwork")
 
 

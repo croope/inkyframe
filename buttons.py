@@ -5,6 +5,7 @@ buttons.py — long-running listener for the Inky Impression's four buttons.
     A — toggle portrait / landscape and re-render
     B — cycle photos / Home Assistant dashboard / now playing
     C — toggle now playing (Music Assistant album art) and photos
+    D — toggle auto-advance to a new image every AUTO_ADVANCE_SECONDS (photo / artwork modes)
 
 Run it as a service alongside the timer-driven main.py (see README/systemd).
 """
@@ -12,6 +13,7 @@ Run it as a service alongside the timer-driven main.py (see README/systemd).
 import signal
 import sys
 import threading
+import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
@@ -26,6 +28,8 @@ import main as photoframe
 
 _busy = threading.Lock()
 _display = None
+_last_render = time.monotonic()
+_AUTO_MODES = ("photo", "artwork")
 
 
 def _current() -> tuple[Path | None, bool]:
@@ -39,6 +43,7 @@ def _rerender() -> None:
     # Ignore presses while a refresh (~30s on e-paper) is already in progress
     if not _busy.acquire(blocking=False):
         return
+    global _last_render
     try:
         with photoframe.display_lock():
             if photoframe.render_mode(_display, frame_state.get_mode()):
@@ -51,7 +56,32 @@ def _rerender() -> None:
         with photoframe.display_lock():
             photoframe.render_to_display(_display, path, is_artwork)
     finally:
+        _last_render = time.monotonic()
         _busy.release()
+
+
+def _advance() -> None:
+    global _last_render
+    mode = frame_state.get_mode()
+    if mode not in _AUTO_MODES or not _busy.acquire(blocking=False):
+        return
+    try:
+        with photoframe.display_lock():
+            if mode == "artwork":
+                photoframe.render_artwork(_display)
+            elif not photoframe.render_next_photo(_display):
+                print("No photos or artwork to show.")
+    finally:
+        _last_render = time.monotonic()
+        _busy.release()
+
+
+def _auto_advance_loop() -> None:
+    while True:
+        time.sleep(5)
+        if (frame_state.get_auto_advance()
+                and time.monotonic() - _last_render >= config.AUTO_ADVANCE_SECONDS):
+            _advance()
 
 
 def on_toggle_orientation() -> None:
@@ -75,10 +105,20 @@ def on_toggle_nowplaying() -> None:
     _rerender()
 
 
+def on_toggle_auto_advance() -> None:
+    if _busy.locked():
+        return
+    on = frame_state.toggle_auto_advance()
+    print(f"Auto-advance -> {'on' if on else 'off'}")
+    if on:
+        _advance()
+
+
 ACTIONS = {
     "A": on_toggle_orientation,
     "B": on_cycle_mode,
     "C": on_toggle_nowplaying,
+    "D": on_toggle_auto_advance,
 }
 
 
@@ -94,6 +134,7 @@ def run() -> None:
         buttons.append(btn)
 
     print("Listening for button presses.")
+    threading.Thread(target=_auto_advance_loop, daemon=True).start()
     signal.pause()
 
 
