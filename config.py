@@ -5,10 +5,10 @@ from pathlib import Path
 # Paths
 # ---------------------------------------------------------------------------
 
-PHOTO_DIR   = Path("/home/croope/Loopy")
-ARTWORK_DIR = Path("/home/croope/Artwork")
-STATE_FILE  = Path("/home/croope/.photoframe_state.json")
-DB_FILE     = Path("/home/croope/.photoframe.db")
+PHOTO_DIR   = Path("~/Pictures")
+ARTWORK_DIR = Path("~/Artwork")
+STATE_FILE  = Path("~/.photoframe_state.json")
+DB_FILE     = Path("~/.photoframe.db")
 
 # ---------------------------------------------------------------------------
 # Display style
@@ -25,7 +25,7 @@ STYLE = "auto"
 # ---------------------------------------------------------------------------
 
 FRAME_ORIENTATION = "portrait"   # default; the orientation button overrides it
-ORIENTATION_FILE  = Path("/home/croope/.photoframe_orientation.json")
+ORIENTATION_FILE  = Path("~/.photoframe_orientation.json")
 LOCK_FILE         = Path("/tmp/photoframe.lock")
 
 # ---------------------------------------------------------------------------
@@ -73,7 +73,7 @@ CALENDAR_ICS_URLS = [u for u in os.environ.get("CALENDAR_ICS_URLS", "").split() 
 CALENDAR_DAYS     = 7
 
 # Optional own quotes, one "quote | author" per line (built-in list used if missing)
-QUOTES_FILE = Path("/home/croope/quotes.txt")
+QUOTES_FILE = Path("~/quotes.txt")
 
 # ---------------------------------------------------------------------------
 # Overlays

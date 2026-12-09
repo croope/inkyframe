@@ -17,7 +17,7 @@ from typing import Optional
 
 import config
 
-_STATE_FILE = Path("/home/croope/.photoframe_artwork.json")
+_STATE_FILE = Path("~/.photoframe_artwork.json")
 
 
 def get_artwork() -> Optional[Path]:
