@@ -61,9 +61,16 @@ HA_MEDIA_PLAYERS = ["media_player.living_room_denon_avr_x1700h"]
 # ---------------------------------------------------------------------------
 
 # Modes the B button steps through, in order
-MODE_CYCLE = ["photo", "dashboard", "nowplaying", "clock", "calendar", "quote", "artwork"]
+MODE_CYCLE = ["photo", "immich", "dashboard", "nowplaying", "clock", "calendar", "quote", "artwork"]
 
-# D button: seconds between new images in photo / artwork mode while auto-advance is on.
+# Immich "on this day" mode. API key: Immich -> Account settings -> API keys
+# (needs asset.read and asset.view). Set both via the service environment.
+IMMICH_URL        = os.environ.get("IMMICH_URL", "http://immich.local:2283")
+IMMICH_API_KEY    = os.environ.get("IMMICH_API_KEY", "")
+IMMICH_YEARS_BACK = 25
+IMMICH_CACHE_FILE = Path("~/.photoframe_immich.jpg").expanduser()
+
+# D button: seconds between new images in photo / immich / artwork mode while auto-advance is on.
 # Pimoroni recommend at least 180s between refreshes to protect the panel.
 AUTO_ADVANCE_SECONDS = 180
 
@@ -112,14 +119,13 @@ PAPER_TEXTURE   = True   # Subtle paper grain on background
 DAY_NIGHT = "auto"
 
 # Coordinates used for sunrise/sunset calculation (change to your location)
-LATITUDE  = 52.1894
-LONGITUDE = 1.1608
-
+LATITUDE  = os.environ.get("LATITUDE", 51.5075)
+LONGITUDE = os.environ.get("LONGITUDE", 0.1275)
 # ---------------------------------------------------------------------------
 # Weather  (OpenWeatherMap free tier — https://openweathermap.org/api)
 # ---------------------------------------------------------------------------
 
-WEATHER_API_KEY  = "73e8204fa13a6049e07f1b4609cd778b"           # Your API key
+WEATHER_API_KEY  = os.environ.get("OPENWEATHER_API_KEY", "")       # Your API key
 WEATHER_LOCATION = "Cambridge,GB"  # City name accepted by OWM
 WEATHER_UNITS    = "metric"     # "metric" (°C) or "imperial" (°F)
 

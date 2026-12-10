@@ -29,7 +29,7 @@ import main as photoframe
 _busy = threading.Lock()
 _display = None
 _last_render = time.monotonic()
-_AUTO_MODES = ("photo", "artwork")
+_AUTO_MODES = ("photo", "immich", "artwork")
 
 
 def _current() -> tuple[Path | None, bool]:
@@ -69,6 +69,8 @@ def _advance() -> None:
         with photoframe.display_lock():
             if mode == "artwork":
                 photoframe.render_artwork(_display)
+            elif mode == "immich":
+                photoframe.render_immich(_display, fresh=True)
             elif not photoframe.render_next_photo(_display):
                 print("No photos or artwork to show.")
     finally:

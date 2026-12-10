@@ -44,7 +44,7 @@ def toggle_auto_advance() -> bool:
     return new
 
 
-MODES = ("photo", "dashboard", "nowplaying", "clock", "calendar", "quote", "artwork")
+MODES = ("photo", "immich", "dashboard", "nowplaying", "clock", "calendar", "quote", "artwork")
 
 
 def get_mode() -> str:

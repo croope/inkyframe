@@ -161,6 +161,14 @@ def _add_overlays(
         _draw_clock(draw, width, height, colour)
 
 
+def add_date_label(img: Image.Image, text: str) -> None:
+    """Small white-on-black-outline date in the bottom-right corner, drawn in place."""
+    ImageDraw.Draw(img).text(
+        (img.width - 14, img.height - 12), text, anchor="rb", font=_font(config.FONT_SIZE_SMALL),
+        fill=(255, 255, 255), stroke_width=2, stroke_fill=(0, 0, 0),
+    )
+
+
 # ---------------------------------------------------------------------------
 # Individual layouts
 # ---------------------------------------------------------------------------

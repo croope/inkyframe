@@ -43,6 +43,7 @@ import dashboard
 import frame_state
 import gallery
 import homeassistant
+import immich
 import layouts
 import metadata
 import nowplaying
@@ -116,7 +117,7 @@ def display_lock():
     return _lock()
 
 
-def render_to_display(display, photo_path: Path, is_artwork: bool) -> None:
+def render_to_display(display, photo_path: Path, is_artwork: bool, date_text: str | None = None) -> None:
     """Render photo_path for the current frame orientation and push it to the display."""
     # Orientation may have been toggled by a button since config was loaded
     config.FRAME_ORIENTATION = frame_state.get_orientation()
@@ -161,6 +162,9 @@ def render_to_display(display, photo_path: Path, is_artwork: bool) -> None:
         final = layouts.gallery_layout(img, width, height)
     else:
         final = layouts.render(img, meta, width, height)
+
+    if date_text:
+        layouts.add_date_label(final, date_text)
 
     # -----------------------------------------------------------------------
     # Push to display
@@ -223,7 +227,25 @@ def render_artwork(display) -> None:
     render_to_display(display, path, True)
 
 
+def render_immich(display, fresh: bool = False) -> None:
+    """Show an Immich "on this day" photo: a new one if fresh, else today's cached one."""
+    try:
+        path  = immich.fetch_new() if fresh else (immich.current() or immich.fetch_new())
+        error = None if path else "No photos found in Immich"
+    except Exception as exc:
+        path, error = None, f"Immich unavailable ({type(exc).__name__})"
+
+    if path is None:
+        print(error)
+        if not fresh:
+            width, height = _canvas_size(display)
+            _push(display, nowplaying.render({"error": error}, width, height))
+        return
+    render_to_display(display, path, False, date_text=immich.photo_date())
+
+
 _MODES = {
+    "immich":     render_immich,
     "dashboard":  render_dashboard,
     "nowplaying": render_nowplaying,
     "clock":      render_clock,
