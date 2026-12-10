@@ -44,7 +44,7 @@ BUTTON_PINS = {"A": 5, "B": 6, "C": 16, "D": 24}
 
 HA_URL            = "http://homeassistant.local:8123"
 HA_TOKEN          = os.environ.get("HA_TOKEN", "")
-HA_MOCK           = True   # True = fake data (also for the calendar), for working away from home
+HA_MOCK           = False   # True = fake data (also for the calendar), for working away from home
 HA_WEATHER_ENTITY = "weather.home"
 HA_CLIMATE_ENTITIES = {     # label shown on the frame -> climate entity id
     "Living Room": "climate.living_room",
