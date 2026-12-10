@@ -155,6 +155,9 @@ def get_dashboard_data() -> dict:
     try:
         if config.HA_WEATHER_ENTITY:
             data["weather"] = _parse_weather(_get_state(config.HA_WEATHER_ENTITY))
+        else:
+            import weather
+            data["weather"] = weather.get_details()
         for name, entity_id in config.HA_CLIMATE_ENTITIES.items():
             data["zones"].append(_parse_zone(name, _get_state(entity_id)))
     except Exception as exc:

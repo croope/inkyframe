@@ -35,30 +35,28 @@ _ICON_MAP = {
 }
 
 
-def _load_cache() -> Optional[str]:
+def _load_cache() -> Optional[dict]:
     try:
         if _CACHE_FILE.exists():
             data = json.loads(_CACHE_FILE.read_text())
             if time.time() - data.get("_ts", 0) < _CACHE_TTL:
-                return data.get("summary")
+                return data.get("details")
     except Exception:
         pass
     return None
 
 
-def _save_cache(summary: str) -> None:
+def _save_cache(details: dict) -> None:
     try:
-        _CACHE_FILE.write_text(json.dumps({"summary": summary, "_ts": time.time()}))
+        _CACHE_FILE.write_text(json.dumps({"details": details, "_ts": time.time()}))
     except Exception:
         pass
 
 
-def get_weather() -> Optional[str]:
+def get_details() -> Optional[dict]:
     """
-    Return a short weather string such as ``"Rain  14°C"``, or ``None``.
-
-    Returns None when SHOW_WEATHER is False, when the API key / location are
-    not configured, or when the network request fails.
+    Return current conditions as {condition, temperature, humidity, wind_speed,
+    wind_unit, unit}, or None if the feature is disabled or the request fails.
     """
     if not config.SHOW_WEATHER:
         return None
@@ -80,14 +78,25 @@ def get_weather() -> Optional[str]:
         with urllib.request.urlopen(req, timeout=5) as resp:
             data = json.loads(resp.read())
 
-        temp        = round(data["main"]["temp"])
-        icon_code   = data["weather"][0]["icon"][:2]
-        description = _ICON_MAP.get(icon_code, data["weather"][0]["main"])
-        unit_symbol = "°C" if config.WEATHER_UNITS == "metric" else "°F"
-        summary     = f"{description}  {temp}{unit_symbol}"
-
-        _save_cache(summary)
-        return summary
+        metric  = config.WEATHER_UNITS == "metric"
+        details = {
+            "condition":   _ICON_MAP.get(data["weather"][0]["icon"][:2], data["weather"][0]["main"]),
+            "temperature": data["main"]["temp"],
+            "humidity":    data["main"].get("humidity"),
+            "wind_speed":  data.get("wind", {}).get("speed"),
+            "wind_unit":   "m/s" if metric else "mph",
+            "unit":        "°C" if metric else "°F",
+        }
+        _save_cache(details)
+        return details
 
     except Exception:
         return None
+
+
+def get_weather() -> Optional[str]:
+    """Return a short weather string such as ``"Rain  14°C"``, or ``None``."""
+    details = get_details()
+    if details is None:
+        return None
+    return f"{details['condition']}  {round(details['temperature'])}{details['unit']}"
