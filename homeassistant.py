@@ -1,9 +1,9 @@
 """
-homeassistant.py — Fetch weather and heating status from a Home Assistant instance.
+homeassistant.py — Fetch heating status and now-playing info from a Home Assistant instance.
 
 Uses the REST API (GET /api/states/<entity_id>) with a long-lived access token.
-Set HA_MOCK = True in config.py (or pass --mock to dashboard.py) to use fake
-data when the instance isn't reachable.
+Set HA_MOCK = True in config.py (or use preview.py) for fake data when the
+instance isn't reachable.
 """
 
 from __future__ import annotations
@@ -16,24 +16,6 @@ from PIL import Image
 
 import config
 
-_CONDITIONS = {
-    "clear-night":     "Clear",
-    "cloudy":          "Cloudy",
-    "exceptional":     "Exceptional",
-    "fog":             "Foggy",
-    "hail":            "Hail",
-    "lightning":       "Thunderstorm",
-    "lightning-rainy": "Thunderstorm",
-    "partlycloudy":    "Partly Cloudy",
-    "pouring":         "Heavy Rain",
-    "rainy":           "Rain",
-    "snowy":           "Snow",
-    "snowy-rainy":     "Sleet",
-    "sunny":           "Sunny",
-    "windy":           "Windy",
-    "windy-variant":   "Windy",
-}
-
 
 def _get_state(entity_id: str) -> dict:
     req = urllib.request.Request(
@@ -42,18 +24,6 @@ def _get_state(entity_id: str) -> dict:
     )
     with urllib.request.urlopen(req, timeout=10) as resp:
         return json.loads(resp.read())
-
-
-def _parse_weather(state: dict) -> dict:
-    attrs = state.get("attributes", {})
-    return {
-        "condition":   _CONDITIONS.get(state.get("state", ""), str(state.get("state", "")).title()),
-        "temperature": attrs.get("temperature"),
-        "humidity":    attrs.get("humidity"),
-        "wind_speed":  attrs.get("wind_speed"),
-        "wind_unit":   attrs.get("wind_speed_unit", ""),
-        "unit":        attrs.get("temperature_unit", "°C"),
-    }
 
 
 def _parse_zone(name: str, state: dict) -> dict:
@@ -66,19 +36,18 @@ def _parse_zone(name: str, state: dict) -> dict:
         # Not every thermostat reports hvac_action
         heating = mode != "off" and None not in (current, target) and current < target
         action  = "heating" if heating else ("off" if mode == "off" else "idle")
-    return {"name": name, "current": current, "target": target, "mode": mode, "action": action}
+    return {"name": name, "current": current, "target": target, "mode": mode, "action": action,
+            "humidity": attrs.get("current_humidity")}
 
 
 def mock_data() -> dict:
     return {
-        "weather": {
-            "condition": "Partly Cloudy", "temperature": 9.4, "humidity": 78,
-            "wind_speed": 14, "wind_unit": "km/h", "unit": "°C",
-        },
+        "outside": {"temp": 9.4, "unit": "°C"},
         "zones": [
-            {"name": "Living Room", "current": 19.2, "target": 21.0, "mode": "heat", "action": "heating"},
-            {"name": "Bedroom",     "current": 17.8, "target": 17.0, "mode": "heat", "action": "idle"},
-            {"name": "Study",       "current": 16.1, "target": None, "mode": "off",  "action": "off"},
+            {"name": "Living Room", "current": 19.2, "target": 21.0, "mode": "heat", "action": "heating", "humidity": 48},
+            {"name": "Office",      "current": 20.1, "target": 20.0, "mode": "heat", "action": "idle",    "humidity": 44},
+            {"name": "Bedroom",     "current": 17.8, "target": 17.0, "mode": "heat", "action": "idle",    "humidity": 52},
+            {"name": "Baby room",   "current": 18.6, "target": None, "mode": "off",  "action": "off",     "humidity": None},
         ],
         "error": None,
     }
@@ -109,7 +78,7 @@ def _fetch_image(url: str):
         return Image.open(BytesIO(resp.read(15_000_000))).convert("RGB")
 
 
-def get_now_playing() -> dict:
+def get_now_playing(with_art: bool = True) -> dict:
     """Return {"state", "title", "artist", "album", "art": PIL image | None, "error"}."""
     if config.HA_MOCK:
         return mock_now_playing()
@@ -134,7 +103,7 @@ def get_now_playing() -> dict:
     attrs = chosen.get("attributes", {})
     result.update(state=chosen["state"], title=attrs.get("media_title"),
                   artist=attrs.get("media_artist"), album=attrs.get("media_album_name"))
-    if attrs.get("entity_picture"):
+    if with_art and attrs.get("entity_picture"):
         try:
             result["art"] = _fetch_image(attrs["entity_picture"])
         except Exception:
@@ -142,24 +111,36 @@ def get_now_playing() -> dict:
     return result
 
 
+def _outside() -> Optional[dict]:
+    """Outdoor temperature from the (cached) forecast, or None."""
+    try:
+        import forecast
+        fc = forecast.get_forecast()
+        return None if fc.get("error") else {"temp": fc["now"]["temp"], "unit": fc["unit"]}
+    except Exception:
+        return None
+
+
 def get_dashboard_data() -> dict:
-    """Return {"weather": dict | None, "zones": list, "error": str | None}."""
+    """Return {"outside": dict | None, "zones": list, "error": str | None}."""
     if config.HA_MOCK:
         return mock_data()
 
-    data: dict = {"weather": None, "zones": [], "error": None}
+    data: dict = {"outside": _outside(), "zones": [], "error": None}
     if not config.HA_TOKEN:
         data["error"] = "HA_TOKEN not set"
         return data
 
     try:
-        if config.HA_WEATHER_ENTITY:
-            data["weather"] = _parse_weather(_get_state(config.HA_WEATHER_ENTITY))
-        else:
-            import weather
-            data["weather"] = weather.get_details()
         for name, entity_id in config.HA_CLIMATE_ENTITIES.items():
-            data["zones"].append(_parse_zone(name, _get_state(entity_id)))
+            zone = _parse_zone(name, _get_state(entity_id))
+            sensor = config.HA_HUMIDITY_ENTITIES.get(name)
+            if sensor:
+                try:
+                    zone["humidity"] = float(_get_state(sensor)["state"])
+                except Exception:
+                    pass  # keep any humidity the thermostat itself reported
+            data["zones"].append(zone)
     except Exception as exc:
         data["error"] = f"Home Assistant unreachable ({type(exc).__name__})"
     return data

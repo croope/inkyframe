@@ -37,9 +37,9 @@ from PIL import Image, ImageEnhance, ImageOps
 
 import agenda
 import artwork
-import clockface
 import config
 import dashboard
+import forecast
 import frame_state
 import gallery
 import homeassistant
@@ -47,8 +47,8 @@ import immich
 import layouts
 import metadata
 import nowplaying
-import quotes
-import weather
+import status
+import weatherview
 
 
 # ---------------------------------------------------------------------------
@@ -139,6 +139,7 @@ def render_to_display(display, photo_path: Path, is_artwork: bool, date_text: st
     # Load, orient, and enhance
     # -----------------------------------------------------------------------
     img = Image.open(photo_path)
+    exif = img.getexif()                 # before any conversion, which drops it
     img = ImageOps.exif_transpose(img)   # correct camera rotation silently
     img = img.convert("RGB")
     #img = _enhance(img)
@@ -147,7 +148,7 @@ def render_to_display(display, photo_path: Path, is_artwork: bool, date_text: st
     # -----------------------------------------------------------------------
     # Metadata (cached after the first run)
     # -----------------------------------------------------------------------
-    meta = metadata.analyse(photo_path, img)
+    meta = metadata.analyse(photo_path, img, exif)
 
     print(
         f"Orient: {meta['orientation']}  "
@@ -163,8 +164,14 @@ def render_to_display(display, photo_path: Path, is_artwork: bool, date_text: st
     else:
         final = layouts.render(img, meta, width, height)
 
-    if date_text:
-        layouts.add_date_label(final, date_text)
+    label = " · ".join(
+        part for part in (
+            metadata.get_location(meta) if config.SHOW_LOCATION and not is_artwork else None,
+            date_text,
+        ) if part
+    )
+    if label:
+        layouts.add_date_label(final, label)
 
     # -----------------------------------------------------------------------
     # Push to display
@@ -199,23 +206,16 @@ def render_nowplaying(display) -> None:
     print(f"Done.  Now playing: {data.get('title')!r}")
 
 
-def render_clock(display) -> None:
+def render_weather(display) -> None:
     width, height = _canvas_size(display)
-    _push(display, clockface.render(width, height, weather.get_weather()))
-    print("Done.  Clock")
+    _push(display, weatherview.render(forecast.get_forecast(), width, height))
+    print("Done.  Weather")
 
 
 def render_calendar(display) -> None:
     width, height = _canvas_size(display)
-    _push(display, agenda.render(agenda.get_events(), width, height))
+    _push(display, agenda.render(agenda.get_week(), width, height))
     print("Done.  Calendar")
-
-
-def render_quote(display) -> None:
-    width, height = _canvas_size(display)
-    quote = quotes.get_quote_of_the_day()
-    _push(display, quotes.render(quote, width, height))
-    print(f"Done.  Quote: {quote[0]!r}")
 
 
 def render_artwork(display) -> None:
@@ -244,13 +244,19 @@ def render_immich(display, fresh: bool = False) -> None:
     render_to_display(display, path, False, date_text=immich.photo_date())
 
 
+def render_status(display) -> None:
+    width, height = _canvas_size(display)
+    _push(display, status.render(status.collect(), width, height), badge=False)
+    print("Done.  Status")
+
+
 _MODES = {
     "immich":     render_immich,
+    "status":     render_status,
     "dashboard":  render_dashboard,
     "nowplaying": render_nowplaying,
-    "clock":      render_clock,
+    "weather":    render_weather,
     "calendar":   render_calendar,
-    "quote":      render_quote,
     "artwork":    render_artwork,
 }
 
@@ -263,18 +269,25 @@ def render_mode(display, mode: str) -> bool:
     return True
 
 
-def _push(display, final: Image.Image) -> None:
-    # I messed up and installed the screen upside own in the frame so rotate 180 only landscape
-    #if config.FRAME_ORIENTATION == "landscape":
-    final = final.rotate(180, expand=True)
+def _badge_text() -> str:
+    mode  = frame_state.get_mode()
+    label = frame_state.MODE_LABELS.get(mode, mode)
+    if mode in ("photo", "immich", "artwork") and frame_state.get_auto_advance():
+        return f"{label} · auto"
+    return label
 
-    # Rotate the finished image to match the physical frame orientation
-    if config.FRAME_ORIENTATION == "portrait":
-        final = final.rotate(90, expand=True)
-        final = final.rotate(180, expand=True)
+
+def _push(display, final: Image.Image, badge: bool = True) -> None:
+    if badge and config.SHOW_STATUS_BADGE:
+        layouts.add_status_badge(final, _badge_text())
+
+    rotation = config.DISPLAY_ROTATION[config.FRAME_ORIENTATION]
+    if rotation:
+        final = final.rotate(rotation, expand=True)
 
     display.set_image(final)
     display.show()
+    frame_state.mark_rendered()
 
 
 def render_next_photo(display) -> bool:

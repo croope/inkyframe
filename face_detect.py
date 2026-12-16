@@ -1,8 +1,9 @@
 """
 face_detect.py — Face detection and face-aware smart cropping.
 
-Uses OpenCV's Haar cascade for detection.  Falls back gracefully — returning
-an empty list / a plain centred crop — when OpenCV is not installed.
+Uses OpenCV's Haar cascade for detection.  When OpenCV is not installed
+metadata.analyse skips detection (with a warning) and the crop is a plain
+centred one.
 """
 
 from __future__ import annotations
@@ -13,6 +14,16 @@ from PIL import Image, ImageOps
 
 # Lazy-initialised cascade classifier
 _CASCADE = None
+
+
+def is_available() -> bool:
+    """True if OpenCV and numpy can be imported."""
+    try:
+        import cv2    # type: ignore  # noqa: F401
+        import numpy  # type: ignore  # noqa: F401
+    except ImportError:
+        return False
+    return True
 
 
 def _get_cascade():
@@ -35,44 +46,39 @@ def detect_faces(img: Image.Image) -> List[Tuple[int, int, int, int]]:
     Downsamples to 800 px wide before detection for speed; the rectangles
     are scaled back to the original image size before returning.
 
-    Returns ``[]`` if no faces are found or if OpenCV is not available.
+    Requires OpenCV (see ``is_available``); raises if detection cannot run.
     """
-    try:
-        import cv2          # type: ignore
-        import numpy as np  # type: ignore
+    import cv2          # type: ignore
+    import numpy as np  # type: ignore
 
-        # Downsample — detection is still reliable at this resolution
-        scale = min(1.0, 800 / max(img.width, img.height))
-        small = img.resize(
-            (int(img.width * scale), int(img.height * scale)),
-            Image.Resampling.LANCZOS,
+    # Downsample — detection is still reliable at this resolution
+    scale = min(1.0, 800 / max(img.width, img.height))
+    small = img.resize(
+        (int(img.width * scale), int(img.height * scale)),
+        Image.Resampling.LANCZOS,
+    )
+    gray = cv2.cvtColor(np.array(small.convert("RGB")), cv2.COLOR_RGB2GRAY)
+
+    cascade = _get_cascade()
+    if cascade.empty():
+        raise RuntimeError("Haar cascade file could not be loaded")
+    faces = cascade.detectMultiScale(
+        gray,
+        scaleFactor=1.1,
+        minNeighbors=5,
+        minSize=(30, 30),
+    )
+
+    # Scale rectangles back to original image coordinates
+    return [
+        (
+            int(x / scale),
+            int(y / scale),
+            int(w / scale),
+            int(h / scale),
         )
-        gray = cv2.cvtColor(np.array(small.convert("RGB")), cv2.COLOR_RGB2GRAY)
-
-        cascade = _get_cascade()
-        faces = cascade.detectMultiScale(
-            gray,
-            scaleFactor=1.1,
-            minNeighbors=5,
-            minSize=(30, 30),
-        )
-
-        if len(faces) == 0:
-            return []
-
-        # Scale rectangles back to original image coordinates
-        return [
-            (
-                int(x / scale),
-                int(y / scale),
-                int(w / scale),
-                int(h / scale),
-            )
-            for x, y, w, h in faces
-        ]
-
-    except Exception:
-        return []
+        for x, y, w, h in faces
+    ]
 
 
 def face_aware_crop(

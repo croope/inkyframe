@@ -92,11 +92,3 @@ def get_details() -> Optional[dict]:
 
     except Exception:
         return None
-
-
-def get_weather() -> Optional[str]:
-    """Return a short weather string such as ``"Rain  14°C"``, or ``None``."""
-    details = get_details()
-    if details is None:
-        return None
-    return f"{details['condition']}  {round(details['temperature'])}{details['unit']}"

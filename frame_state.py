@@ -7,9 +7,24 @@ changes a setting it is stored in config.ORIENTATION_FILE and takes precedence.
 
 from __future__ import annotations
 
+import functools
 import json
+import os
+import threading
+from datetime import datetime
 
 import config
+
+# Button threads and the render worker both read-modify-write the state file
+_lock = threading.RLock()
+
+
+def _locked(fn):
+    @functools.wraps(fn)
+    def wrapper(*args, **kwargs):
+        with _lock:
+            return fn(*args, **kwargs)
+    return wrapper
 
 
 def _load() -> dict:
@@ -20,7 +35,9 @@ def _load() -> dict:
 
 
 def _save(data: dict) -> None:
-    config.ORIENTATION_FILE.write_text(json.dumps(data))
+    tmp = config.ORIENTATION_FILE.with_suffix(".tmp")
+    tmp.write_text(json.dumps(data))
+    os.replace(tmp, config.ORIENTATION_FILE)
 
 
 def get_orientation() -> str:
@@ -28,6 +45,7 @@ def get_orientation() -> str:
     return value if value in ("portrait", "landscape") else config.FRAME_ORIENTATION
 
 
+@_locked
 def toggle_orientation() -> str:
     new = "landscape" if get_orientation() == "portrait" else "portrait"
     _save({**_load(), "orientation": new})
@@ -38,13 +56,31 @@ def get_auto_advance() -> bool:
     return bool(_load().get("auto_advance"))
 
 
+@_locked
 def toggle_auto_advance() -> bool:
     new = not get_auto_advance()
     _save({**_load(), "auto_advance": new})
     return new
 
 
-MODES = ("photo", "immich", "dashboard", "nowplaying", "clock", "calendar", "quote", "artwork")
+MODES = ("photo", "immich", "dashboard", "nowplaying", "weather", "calendar", "artwork", "status")
+
+MODE_LABELS = {
+    "photo": "Photos", "immich": "Immich", "dashboard": "Dashboard", "nowplaying": "Now playing",
+    "weather": "Weather", "calendar": "Calendar", "artwork": "Artwork", "status": "Status",
+}
+
+
+@_locked
+def mark_rendered() -> None:
+    _save({**_load(), "last_render": datetime.now().isoformat(timespec="seconds")})
+
+
+def get_last_render() -> datetime | None:
+    try:
+        return datetime.fromisoformat(_load()["last_render"])
+    except Exception:
+        return None
 
 
 def get_mode() -> str:
@@ -52,16 +88,37 @@ def get_mode() -> str:
     return mode if mode in MODES else "photo"
 
 
+@_locked
 def set_mode(mode: str) -> str:
     _save({**_load(), "mode": mode})
     return mode
 
 
+def get_previous_mode() -> str:
+    """The mode that was active before Status was opened."""
+    return _load().get("previous_mode", "photo")
+
+
+@_locked
 def cycle_mode() -> str:
-    cycle   = [m for m in config.MODE_CYCLE if m in MODES] or ["photo"]
+    cycle = [m for m in config.MODE_CYCLE if m in MODES] or ["photo"]
+    state = _load()
     current = get_mode()
-    return set_mode(cycle[(cycle.index(current) + 1) % len(cycle)] if current in cycle else cycle[0])
+    if current == "status":
+        # Continue from where we were before Status was opened
+        current = state.get("previous_mode", "photo")
+    new = cycle[(cycle.index(current) + 1) % len(cycle)] if current in cycle else cycle[0]
+    _save({**state, "mode": new})
+    return new
 
 
-def toggle_nowplaying() -> str:
-    return set_mode("photo" if get_mode() == "nowplaying" else "nowplaying")
+@_locked
+def toggle_status() -> str:
+    """Open the Status screen, or return to the mode it was opened from."""
+    state = _load()
+    if get_mode() == "status":
+        new = state.get("previous_mode", "photo")
+        _save({**state, "mode": new})
+        return new
+    _save({**state, "previous_mode": get_mode(), "mode": "status"})
+    return "status"

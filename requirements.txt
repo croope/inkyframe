@@ -12,8 +12,11 @@ recurring-ical-events>=2.0
 # HEIC / HEIF support (uncomment register_heif_opener() in main.py too)
 pillow-heif>=0.13.0
 
-# Face detection (enables FACE_DETECTION in config.py)
-# opencv-python>=4.8.0
+# Face detection (enables FACE_DETECTION in config.py; also pulls in numpy for PAPER_TEXTURE)
+opencv-python>=4.8.0,<5   # 5.x dropped the Haar cascade API this uses
 
 # Paper texture (enables PAPER_TEXTURE in config.py)
 # numpy>=1.24.0
+
+# Photo location (enables SHOW_LOCATION in config.py; offline lookup of the GPS tag)
+# reverse_geocoder>=1.5
