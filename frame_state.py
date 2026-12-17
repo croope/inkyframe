@@ -146,3 +146,26 @@ def toggle_status() -> str:
         return new
     _save({**state, "previous_mode": get_mode(), "mode": "status"})
     return "status"
+
+
+@_locked
+def start_demo() -> None:
+    """Remember where to return to; the demo itself steps through modes with set_mode."""
+    _save({**_load(), "demo_restore": {"mode": get_mode(), "home_mode": get_home_mode()}})
+
+
+def in_demo() -> bool:
+    return "demo_restore" in _load()
+
+
+@_locked
+def end_demo() -> str:
+    """Put the mode back as it was before the demo and return it."""
+    state = _load()
+    saved = state.pop("demo_restore", None) or {}
+    if saved.get("mode") in MODES:
+        state["mode"] = saved["mode"]
+    if saved.get("home_mode") in PHOTO_MODES:
+        state["home_mode"] = saved["home_mode"]
+    _save(state)
+    return state["mode"] if state.get("mode") in MODES else "photo"

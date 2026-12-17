@@ -92,6 +92,12 @@ IMMICH_CACHE_MAX   = 50       # photos kept for re-showing and for when Immich i
 # Pimoroni recommend at least 180s between refreshes to protect the panel.
 AUTO_ADVANCE_SECONDS = 180
 
+# Demo (hold B): cycles through these screens, and any button press stops it. A refresh every
+# minute or so is far faster than Pimoroni's advice above, so keep demos short.
+DEMO_MODES            = ["photo", "immich", "artwork", "dashboard", "nowplaying", "weather", "calendar", "status"]
+DEMO_SECONDS          = 30      # time on each screen once its ~30s panel refresh has finished
+DEMO_DURATION_SECONDS = 1800    # the demo stops by itself after this long
+
 # Seconds between automatic checks of the non-photo screens. An unchanged screen is
 # not sent to the panel, so short intervals only cost a data fetch.
 MODE_REFRESH_SECONDS = {

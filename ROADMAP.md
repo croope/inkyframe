@@ -47,6 +47,13 @@ Everything from the "bonus screens" discussion and your other thread, in one ord
   - Photos and the now-playing artwork are untouched and keep the library's dithering.
 - Still to check on the panel: small-text legibility and the real colours.
 
+**Demo mode** *(done; tested with a fake display, not yet on the Pi)*
+- Hold B to start a demo that cycles through the screens in `DEMO_MODES`: photo, Immich, artwork, heating, now playing, weather, calendar and status. Each screen stays for `DEMO_SECONDS` after its panel refresh finishes, and the whole demo stops after `DEMO_DURATION_SECONDS`.
+- Any button press stops it and puts back the screen you were on. The press only stops the demo, it doesn't also do its normal action. Holding B again also stops it.
+- Image modes show a new photo each pass, and the corner badge reads "Demo · <screen>". A demo is not interrupted by the info-screen timeout or quiet hours. If the service restarts mid-demo, it restores the earlier screen on start.
+- Short pressing B now acts when you release it, because the button also has a hold action.
+- It refreshes the panel about once a minute, much faster than the recommended 180 seconds, so keep demos short.
+
 **Phase 5: Home Assistant control and settings**
 - A small built-in HTTP server in the button service, with a token (the API stays off if none is set). Endpoints are `/status`, `/next`, `/refresh`, `/mode/<name>`, `/orientation`, `/auto-advance`, `/recipe and /settings`.
 - Example HA YAML (`rest_command`, a REST sensor) goes in the module docstring. It's LAN-only.

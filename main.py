@@ -286,6 +286,8 @@ def set_force_refresh(force: bool) -> None:
 def _badge_text() -> str:
     mode  = frame_state.get_mode()
     label = frame_state.MODE_LABELS.get(mode, mode)
+    if frame_state.in_demo():
+        return f"Demo · {label}"
     if mode in ("photo", "immich", "artwork") and frame_state.get_auto_advance():
         return f"{label} · auto"
     return label
