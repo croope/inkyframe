@@ -21,11 +21,12 @@ from PIL import Image, ImageDraw
 import config
 import layouts
 from nowplaying import _fit
+from panel import BLACK, BLUE, GREEN, RED, WHITE, YELLOW
 
-_FLAME   = (200, 60, 40)
-_WHITE   = (255, 255, 255)
-# One colour per calendar URL, in order
-_COLOURS = [(34, 110, 130), (190, 120, 30), (30, 30, 30), (140, 50, 60)]
+_FLAME   = RED
+_WHITE   = WHITE
+# (block colour, text colour) per calendar URL, in order
+_COLOURS = [(BLUE, WHITE), (RED, WHITE), (GREEN, WHITE), (YELLOW, BLACK)]
 _MAX_ALLDAY_LANES = 4
 
 
@@ -156,11 +157,11 @@ def _pack(segments: List[dict]) -> None:
 
 
 def render(data: dict, width: int, height: int) -> Image.Image:
-    img   = layouts._make_canvas(width, height)
+    img   = layouts._make_canvas(width, height, texture=False)
     draw  = ImageDraw.Draw(img)
     night = layouts._is_night()
     dim   = layouts._caption_col()
-    ink   = (240, 235, 228) if night else (30, 28, 26)
+    ink   = layouts.ink()
     rule  = layouts._border_col()
     s     = min(width, height) / 480
     f     = lambda size, bold=False: layouts._font(max(9, int(size * s)), bold)
@@ -175,10 +176,15 @@ def render(data: dict, width: int, height: int) -> Image.Image:
     m           = int(14 * s)
     gx0         = m + int(44 * s)
     col_w       = (width - m - gx0) / n
-    def colour(ev: dict) -> Tuple[int, int, int]:
-        c = _COLOURS[ev["cal"] % len(_COLOURS)]
-        # The black calendar colour vanishes on the charcoal night background
-        return (100, 100, 110) if night and sum(c) < 200 else c
+
+    def colour(ev: dict) -> Tuple[Tuple[int, int, int], Tuple[int, int, int]]:
+        return _COLOURS[ev["cal"] % len(_COLOURS)]
+
+    def dotted(x0: float, y0: float, x1: float, y1: float) -> None:
+        # A solid line is too heavy and there is no grey, so draw every few pixels
+        for k in range(0, int(max(x1 - x0, y1 - y0)) + 1, 4):
+            px, py = (x0 + k, y0) if x1 > x0 else (x0, y0 + k)
+            draw.point((int(px), int(py)), fill=rule)
 
     # Title and day headers
     draw.text((width // 2, m), _range_title(first, first + timedelta(days=n - 1)),
@@ -216,9 +222,10 @@ def render(data: dict, width: int, height: int) -> Image.Image:
     for a, b, lane, ev in placed:
         x0, x1 = gx0 + col_w * a + 1, gx0 + col_w * (b + 1) - 1
         y0 = y + 2 + lane * lane_h
-        draw.rectangle((x0, y0, x1, y0 + lane_h - 2), fill=colour(ev))
+        fill, text_colour = colour(ev)
+        draw.rectangle((x0, y0, x1, y0 + lane_h - 2), fill=fill, outline=ink)
         bar_font = f(11)
-        draw.text((x0 + 3, y0 + 1), _fit(draw, ev["title"], bar_font, x1 - x0 - 6), fill=_WHITE, font=bar_font)
+        draw.text((x0 + 3, y0 + 1), _fit(draw, ev["title"], bar_font, x1 - x0 - 6), fill=text_colour, font=bar_font)
     y += allday_h
 
     # Timed events, split per day
@@ -244,11 +251,11 @@ def render(data: dict, width: int, height: int) -> Image.Image:
 
     for k in range(h1 - h0 + 1):
         ly = y + k * hour_h
-        draw.line((gx0, ly, width - m, ly), fill=rule, width=1)
+        dotted(gx0, ly, width - m, ly)
         if k < h1 - h0:
             draw.text((gx0 - 4, ly + 1), _hour_label(h0 + k), anchor="ra", fill=dim, font=f(10))
     for i in range(n + 1):
-        draw.line((gx0 + col_w * i, y, gx0 + col_w * i, bottom), fill=rule, width=1)
+        dotted(gx0 + col_w * i, y, gx0 + col_w * i, bottom)
 
     ev_font, line_h = f(11), int(13 * s)
     for i, segs in enumerate(days):
@@ -258,7 +265,8 @@ def render(data: dict, width: int, height: int) -> Image.Image:
             x1 = gx0 + col_w * (i + (sg["col"] + 1) / sg["cols"]) - 1
             y0 = max(y, y + (sg["begin"] / 60 - h0) * hour_h + 1)
             y1 = min(bottom, max(y0 + line_h, y + (sg["end"] / 60 - h0) * hour_h - 1))
-            draw.rectangle((x0, y0, x1, y1), fill=colour(sg))
+            fill, text_colour = colour(sg)
+            draw.rectangle((x0, y0, x1, y1), fill=fill, outline=ink)
             lines = _wrap(draw, sg["title"], ev_font, x1 - x0 - 6)
             room  = max(1, int((y1 - y0 - 2) // line_h))
             if len(lines) > room:
@@ -266,5 +274,5 @@ def render(data: dict, width: int, height: int) -> Image.Image:
                 lines[-1] = _fit(draw, lines[-1] + " …", ev_font, x1 - x0 - 6)
             for j, line in enumerate(lines):
                 draw.text((x0 + 3, y0 + 1 + j * line_h), _fit(draw, line, ev_font, x1 - x0 - 6),
-                          fill=_WHITE, font=ev_font)
+                          fill=text_colour, font=ev_font)
     return img

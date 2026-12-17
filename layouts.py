@@ -40,17 +40,10 @@ from PIL import (
 )
 
 import config
-
+from panel import BLACK, WHITE
 # ---------------------------------------------------------------------------
-# Colour palettes
+# Colours: only the panel's own, so flat areas never dither
 # ---------------------------------------------------------------------------
-
-_CREAM          = (248, 245, 238)
-_CHARCOAL       = (42,  40,  38)
-_CAPTION_WARM   = (90,  85,  78)   # on cream background
-_CAPTION_LIGHT  = (200, 195, 188)  # on charcoal background
-_BORDER_DAY     = (160, 155, 148)
-_BORDER_NIGHT   = (80,  78,  75)
 
 # ---------------------------------------------------------------------------
 # Day / night helpers
@@ -82,29 +75,34 @@ def _sun_times(lat: float, lon: float, dt: datetime) -> Tuple[float, float]:
 
 
 def _bg() -> Tuple[int, int, int]:
-    return _CHARCOAL if _is_night() else _CREAM
+    return BLACK if _is_night() else WHITE
+
+
+def ink() -> Tuple[int, int, int]:
+    return WHITE if _is_night() else BLACK
 
 
 def _caption_col() -> Tuple[int, int, int]:
-    return _CAPTION_LIGHT if _is_night() else _CAPTION_WARM
+    # There is no grey on a 6-colour panel, so secondary text differs by size and weight instead
+    return ink()
 
 
 def _border_col() -> Tuple[int, int, int]:
-    return _BORDER_NIGHT if _is_night() else _BORDER_DAY
+    return ink()
 
 
 # ---------------------------------------------------------------------------
 # Paper texture
 # ---------------------------------------------------------------------------
 
-def _make_canvas(width: int, height: int) -> Image.Image:
+def _make_canvas(width: int, height: int, texture: bool = True) -> Image.Image:
     """Return a background canvas, optionally with subtle paper grain."""
     bg = _bg()
-    if config.PAPER_TEXTURE:
+    if texture and config.PAPER_TEXTURE:
         try:
             import numpy as np  # type: ignore
-            # ±6 per channel — about 2-3 % variation
-            noise = np.random.randint(-6, 7, (height, width, 3), dtype=np.int16)
+            # ±6 per channel — about 2-3 % variation; fixed seed so identical screens hash identically
+            noise = np.random.default_rng(0).integers(-6, 7, (height, width, 3), dtype=np.int16)
             base  = np.array(bg, dtype=np.int16)
             arr   = np.clip(base + noise, 0, 255).astype(np.uint8)
             return Image.fromarray(arr, "RGB")

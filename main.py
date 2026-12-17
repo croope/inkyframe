@@ -23,6 +23,8 @@ File layout
         artwork.py      ← art-mode fallback (~/Artwork)
 """
 
+import hashlib
+import inspect
 import sys
 from pathlib import Path
 
@@ -43,10 +45,12 @@ import forecast
 import frame_state
 import gallery
 import homeassistant
+import hints
 import immich
 import layouts
 import metadata
 import nowplaying
+import panel
 import status
 import weatherview
 
@@ -192,7 +196,7 @@ def _canvas_size(display) -> tuple[int, int]:
 def render_dashboard(display) -> None:
     """Render the Home Assistant weather/heating screen and push it to the display."""
     width, height = _canvas_size(display)
-    _push(display, dashboard.render(homeassistant.get_dashboard_data(), width, height))
+    _push(display, dashboard.render(homeassistant.get_dashboard_data(), width, height), ui=True)
     print("Done.  Dashboard")
 
 
@@ -200,6 +204,7 @@ def render_nowplaying(display) -> None:
     """Render the Music Assistant now-playing screen and push it to the display."""
     width, height = _canvas_size(display)
     data = homeassistant.get_now_playing()
+    hints.remember("nowplaying", data.get("state"))
     if data.get("art") is not None:
         data["art"] = _apply_warmth_boost(data["art"])
     _push(display, nowplaying.render(data, width, height))
@@ -208,13 +213,13 @@ def render_nowplaying(display) -> None:
 
 def render_weather(display) -> None:
     width, height = _canvas_size(display)
-    _push(display, weatherview.render(forecast.get_forecast(), width, height))
+    _push(display, weatherview.render(forecast.get_forecast(), width, height), ui=True)
     print("Done.  Weather")
 
 
 def render_calendar(display) -> None:
     width, height = _canvas_size(display)
-    _push(display, agenda.render(agenda.get_week(), width, height))
+    _push(display, agenda.render(agenda.get_week(), width, height), ui=True)
     print("Done.  Calendar")
 
 
@@ -222,7 +227,7 @@ def render_artwork(display) -> None:
     path = artwork.get_artwork()
     if path is None:
         width, height = _canvas_size(display)
-        _push(display, nowplaying.render({"error": "No artwork in ARTWORK_DIR"}, width, height))
+        _push(display, nowplaying.render({"error": "No artwork in ARTWORK_DIR"}, width, height), ui=True)
         return
     render_to_display(display, path, True)
 
@@ -239,14 +244,14 @@ def render_immich(display, fresh: bool = False) -> None:
         print(error)
         if not fresh:
             width, height = _canvas_size(display)
-            _push(display, nowplaying.render({"error": error}, width, height))
+            _push(display, nowplaying.render({"error": error}, width, height), ui=True)
         return
     render_to_display(display, path, False, date_text=immich.photo_date())
 
 
 def render_status(display) -> None:
     width, height = _canvas_size(display)
-    _push(display, status.render(status.collect(), width, height), badge=False)
+    _push(display, status.render(status.collect(), width, height), badge=False, ui=True)
     print("Done.  Status")
 
 
@@ -269,6 +274,15 @@ def render_mode(display, mode: str) -> bool:
     return True
 
 
+_force_refresh = False
+
+
+def set_force_refresh(force: bool) -> None:
+    """While set, _push refreshes the panel even if the image is identical to the last one."""
+    global _force_refresh
+    _force_refresh = force
+
+
 def _badge_text() -> str:
     mode  = frame_state.get_mode()
     label = frame_state.MODE_LABELS.get(mode, mode)
@@ -277,17 +291,35 @@ def _badge_text() -> str:
     return label
 
 
-def _push(display, final: Image.Image, badge: bool = True) -> None:
+def _set_image(display, img: Image.Image, saturation: float | None = None) -> None:
+    if saturation is not None and "saturation" in inspect.signature(display.set_image).parameters:
+        display.set_image(img, saturation=saturation)
+    else:
+        display.set_image(img)
+
+
+def _push(display, final: Image.Image, badge: bool = True, ui: bool = False) -> None:
+    """Send final to the panel. ui=True is for screens drawn in the panel's own colours:
+    they are snapped to those colours and the library's dithering is turned off."""
     if badge and config.SHOW_STATUS_BADGE:
         layouts.add_status_badge(final, _badge_text())
 
     rotation = config.DISPLAY_ROTATION[config.FRAME_ORIENTATION]
     if rotation:
         final = final.rotate(rotation, expand=True)
+    if ui:
+        final = panel.snap(final)
 
-    display.set_image(final)
+    # A ~30s panel refresh is pointless when the picture hasn't changed
+    digest = hashlib.sha1(final.tobytes()).hexdigest()
+    if not _force_refresh and digest == frame_state.get_image_hash():
+        print("Unchanged; skipping panel refresh.")
+        return
+
+    # Saturation 0 makes the library's palette the pure colours we drew with, so nothing is dithered
+    _set_image(display, final, saturation=0.0 if ui else None)
     display.show()
-    frame_state.mark_rendered()
+    frame_state.mark_rendered(digest)
 
 
 def render_next_photo(display) -> bool:
@@ -307,6 +339,9 @@ def render_next_photo(display) -> bool:
 
 def main() -> None:
     # Initialise display first so we fail fast if the hardware isn't present
+    if hints.in_quiet_hours():
+        print("Quiet hours; skipping refresh.")
+        return
     from inky.auto import auto  # type: ignore
     display = auto()
 

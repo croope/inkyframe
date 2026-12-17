@@ -74,18 +74,26 @@ HA_MEDIA_PLAYERS = ["media_player.living_room_denon_avr_x1700h"]
 # Modes the D button steps through, in order
 MODE_CYCLE = ["photo", "immich", "dashboard", "nowplaying", "weather", "calendar", "artwork"]
 
-# Immich "on this day" mode. API key: Immich -> Account settings -> API keys
+# Immich mode. API key: Immich -> Account settings -> API keys
 # (needs asset.read and asset.view). Set both via the service environment.
 IMMICH_URL        = os.environ.get("IMMICH_URL", "http://immich.local:2283")
 IMMICH_API_KEY    = os.environ.get("IMMICH_API_KEY", "")
 IMMICH_YEARS_BACK = 25
-IMMICH_CACHE_FILE = Path("~/.photoframe_immich.jpg").expanduser()
+
+# Where each new photo comes from, as relative weights (0 disables a source).
+# "album" needs IMMICH_FRAME_ALBUM: add photos to that album in the Immich app to send them to the frame.
+IMMICH_WEIGHTS     = {"on_this_day": 3, "favourites": 2, "album": 2}
+IMMICH_FRAME_ALBUM = "Frame"
+IMMICH_NO_REPEAT   = 100      # don't show any of the last N photos again
+IMMICH_CACHE_DIR   = Path("~/.photoframe_immich").expanduser()
+IMMICH_CACHE_MAX   = 50       # photos kept for re-showing and for when Immich is unreachable
 
 # D button: seconds between new images in photo / immich / artwork mode while auto-advance is on.
 # Pimoroni recommend at least 180s between refreshes to protect the panel.
 AUTO_ADVANCE_SECONDS = 180
 
-# Seconds between automatic refreshes of the non-photo screens
+# Seconds between automatic checks of the non-photo screens. An unchanged screen is
+# not sent to the panel, so short intervals only cost a data fetch.
 MODE_REFRESH_SECONDS = {
     "dashboard":  900,
     "nowplaying": 180,
@@ -93,6 +101,17 @@ MODE_REFRESH_SECONDS = {
     "calendar":   900,
     "status":     300,
 }
+NOWPLAYING_ACTIVE_SECONDS = 30    # check this often while music is playing or paused
+
+# Info screens return to your photo mode after this many seconds without a button press (0 = stay)
+INFO_MODES            = ("dashboard", "nowplaying", "weather", "calendar")
+INFO_TIMEOUT_SECONDS   = 1800
+STATUS_TIMEOUT_SECONDS = 300
+
+# No automatic refreshes in this window (buttons still work). Example:
+#   {"start": "23:00", "end": "07:00", "days": None}   # days = weekdays the window starts on, Mon=0
+# At the start of the window an info screen is replaced by your photo mode. None = off.
+QUIET_HOURS = {"start": "23:00", "end": "07:00", "days": None}
 
 # Google Calendar: Settings -> the calendar -> "Secret address in iCal format".
 # Treat these URLs like passwords; set via env var or keep them out of git.

@@ -10,8 +10,9 @@ from __future__ import annotations
 from PIL import Image, ImageDraw, ImageOps
 import config
 import layouts
+from panel import RED
 
-_FLAME = (200, 60, 40)
+_FLAME = RED
 
 
 def _fit(draw: ImageDraw.ImageDraw, text: str, font, max_w: int) -> str:
@@ -23,11 +24,11 @@ def _fit(draw: ImageDraw.ImageDraw, text: str, font, max_w: int) -> str:
 
 
 def render(data: dict, width: int, height: int) -> Image.Image:
-    img   = layouts._make_canvas(width, height)
+    img   = layouts._make_canvas(width, height, texture=False)
     draw  = ImageDraw.Draw(img)
     night = layouts._is_night()
     dim   = layouts._caption_col()
-    ink   = (240, 235, 228) if night else (30, 28, 26)
+    ink   = layouts.ink()
     m     = config.MARGIN
     s     = min(width, height) / 480
     f     = lambda size, bold=False: layouts._font(max(10, int(size * s)), bold)

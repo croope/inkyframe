@@ -14,20 +14,9 @@ from PIL import Image, ImageDraw
 
 import config
 import layouts
+from panel import BLUE, RED, YELLOW
 
-_FLAME  = (200, 60, 40)
-_SUN    = (240, 170, 40)
-_MOON   = (235, 215, 140)
-_CLOUD  = (160, 165, 175)
-_STORM  = (110, 115, 125)
-_RAIN   = (70, 130, 200)
-_SNOW   = (110, 160, 210)
-_BOLT   = (245, 200, 40)
-_TEMP   = (220, 130, 40)
-_PRECIP = (170, 200, 230)
-
-_SS = 4  # supersampling factor for icons
-
+_FLAME  = RED
 _CONDITIONS = {
     0: "Clear", 1: "Mainly clear", 2: "Partly cloudy", 3: "Overcast", 45: "Fog", 48: "Fog",
     51: "Drizzle", 53: "Drizzle", 55: "Drizzle", 56: "Freezing drizzle", 57: "Freezing drizzle",
@@ -55,60 +44,64 @@ def _kind(code: int, night: bool = False) -> str:
 
 
 # ---------------------------------------------------------------------------
-# Icons (drawn at several times the final size, then shrunk for smooth edges)
+# Icons: panel colours only, drawn at final size so no blended edge pixels
 # ---------------------------------------------------------------------------
 
-def icon(kind: str, size: int) -> Image.Image:
-    D   = size * _SS
+def icon(kind: str, size: int, ink, bg) -> Image.Image:
+    D   = size
+    w   = max(1, int(size * 0.04))   # outline width
     img = Image.new("RGBA", (D, D), (0, 0, 0, 0))
     d   = ImageDraw.Draw(img)
 
-    def sun(cx: float, cy: float, r: float, rays: bool = True) -> None:
-        if rays:
-            import math
-            for i in range(8):
-                a = math.radians(i * 45)
-                d.line((cx + math.cos(a) * r * 1.35, cy + math.sin(a) * r * 1.35,
-                        cx + math.cos(a) * r * 1.8,  cy + math.sin(a) * r * 1.8),
-                       fill=_SUN, width=max(2, int(r * 0.2)))
-        d.ellipse((cx - r, cy - r, cx + r, cy + r), fill=_SUN)
+    def sun(cx: float, cy: float, r: float) -> None:
+        import math
+        for i in range(8):
+            a = math.radians(i * 45)
+            d.line((cx + math.cos(a) * r * 1.35, cy + math.sin(a) * r * 1.35,
+                    cx + math.cos(a) * r * 1.8,  cy + math.sin(a) * r * 1.8), fill=ink, width=w + 1)
+        d.ellipse((cx - r, cy - r, cx + r, cy + r), fill=YELLOW, outline=ink, width=w)
 
-    def cloud(x0: float, y0: float, x1: float, y1: float, col) -> None:
-        w, h = x1 - x0, y1 - y0
-        d.rounded_rectangle((x0, y0 + h * 0.45, x1, y1), radius=h * 0.27, fill=col)
-        r1, r2 = h * 0.42, h * 0.32
-        d.ellipse((x0 + w * 0.33 - r1, y0 + h * 0.5 - r1, x0 + w * 0.33 + r1, y0 + h * 0.5 + r1), fill=col)
-        d.ellipse((x0 + w * 0.65 - r2, y0 + h * 0.55 - r2, x0 + w * 0.65 + r2, y0 + h * 0.55 + r2), fill=col)
+    def cloud(x0: float, y0: float, x1: float, y1: float) -> None:
+        cw, ch = x1 - x0, y1 - y0
+        r1, r2 = ch * 0.42, ch * 0.32
+
+        def shape(grow: float, col) -> None:
+            d.rounded_rectangle((x0 - grow, y0 + ch * 0.45 - grow, x1 + grow, y1 + grow), radius=ch * 0.27 + grow, fill=col)
+            for cx, cy, r in ((x0 + cw * 0.33, y0 + ch * 0.5, r1), (x0 + cw * 0.65, y0 + ch * 0.55, r2)):
+                d.ellipse((cx - r - grow, cy - r - grow, cx + r + grow, cy + r + grow), fill=col)
+        shape(w, ink)    # outline, then the body on top
+        shape(0, bg)
 
     if kind == "sun":
         sun(D * 0.5, D * 0.5, D * 0.2)
     elif kind == "moon":
-        d.ellipse((D * 0.22, D * 0.22, D * 0.78, D * 0.78), fill=_MOON)
+        d.ellipse((D * 0.22 - w, D * 0.22 - w, D * 0.78 + w, D * 0.78 + w), fill=ink)
+        d.ellipse((D * 0.22, D * 0.22, D * 0.78, D * 0.78), fill=YELLOW)
         d.ellipse((D * 0.36, D * 0.12, D * 0.9, D * 0.66), fill=(0, 0, 0, 0))
     elif kind == "partly":
         sun(D * 0.62, D * 0.36, D * 0.15)
-        cloud(D * 0.08, D * 0.36, D * 0.86, D * 0.8, _CLOUD)
+        cloud(D * 0.08, D * 0.36, D * 0.86, D * 0.8)
     elif kind == "cloud":
-        cloud(D * 0.06, D * 0.25, D * 0.94, D * 0.78, _CLOUD)
+        cloud(D * 0.06, D * 0.25, D * 0.94, D * 0.78)
     elif kind == "fog":
-        cloud(D * 0.1, D * 0.12, D * 0.9, D * 0.55, _CLOUD)
+        cloud(D * 0.1, D * 0.12, D * 0.9, D * 0.55)
         for y in (0.66, 0.78, 0.9):
-            d.line((D * 0.15, D * y, D * 0.85, D * y), fill=_CLOUD, width=int(D * 0.05))
+            d.line((D * 0.15, D * y, D * 0.85, D * y), fill=ink, width=w + 1)
     else:
-        cloud(D * 0.08, D * 0.1, D * 0.92, D * 0.6, _STORM if kind == "storm" else _CLOUD)
+        cloud(D * 0.08, D * 0.1, D * 0.92, D * 0.6)
         if kind == "rain":
             for x in (0.3, 0.5, 0.7):
-                d.line((D * x, D * 0.68, D * (x - 0.06), D * 0.88), fill=_RAIN, width=int(D * 0.055))
+                d.line((D * x, D * 0.68, D * (x - 0.06), D * 0.88), fill=BLUE, width=w + 1)
         elif kind == "snow":
             for x, y in ((0.3, 0.75), (0.5, 0.88), (0.7, 0.75)):
-                r = D * 0.045
-                d.ellipse((D * x - r, D * y - r, D * x + r, D * y + r), fill=_SNOW)
+                r = max(1.5, D * 0.05)
+                d.ellipse((D * x - r, D * y - r, D * x + r, D * y + r), fill=BLUE)
         else:
             d.polygon([(D * 0.54, D * 0.58), (D * 0.38, D * 0.82), (D * 0.5, D * 0.82),
                        (D * 0.44, D * 0.98), (D * 0.66, D * 0.7), (D * 0.54, D * 0.7),
-                       (D * 0.62, D * 0.58)], fill=_BOLT)
+                       (D * 0.62, D * 0.58)], fill=YELLOW, outline=ink, width=1)
 
-    return img.resize((size, size), Image.Resampling.LANCZOS)
+    return img
 
 
 # ---------------------------------------------------------------------------
@@ -120,7 +113,7 @@ def _hour_label(h: int) -> str:
 
 
 def _chart(draw: ImageDraw.ImageDraw, box: Tuple[int, int, int, int], hourly: List[dict],
-           unit: str, f_small, dim, rule, s: float) -> None:
+           unit: str, f_small, dim, rule, s: float, ink) -> None:
     x0, y0, x1, y1 = box
     n = len(hourly)
     if n < 2:
@@ -131,7 +124,8 @@ def _chart(draw: ImageDraw.ImageDraw, box: Tuple[int, int, int, int], hourly: Li
         bar_h = (y1 - y0) * pt["pop"] / 100
         if bar_h >= 1:
             x = x0 + step * i
-            draw.rectangle((max(x0, x - step / 2 + 1), y1 - bar_h, min(x1, x + step / 2 - 1), y1), fill=_PRECIP)
+            half = step * 0.3
+            draw.rectangle((max(x0, x - half), y1 - bar_h, min(x1, x + half), y1), fill=BLUE)
     draw.line((x0, y1, x1, y1), fill=rule, width=1)
 
     temps = [p["temp"] for p in hourly]
@@ -139,7 +133,7 @@ def _chart(draw: ImageDraw.ImageDraw, box: Tuple[int, int, int, int], hourly: Li
     span = (hi - lo) or 1
     top, bottom = y0 + 6 * s, y1 - 6 * s
     pts = [(x0 + step * i, bottom - (t - lo) / span * (bottom - top)) for i, t in enumerate(temps)]
-    draw.line(pts, fill=_TEMP, width=max(2, int(2 * s)), joint="curve")
+    draw.line(pts, fill=ink, width=max(2, int(3 * s)), joint="curve")
 
     draw.text((x0 - 6, y0), f"{hi:.0f}°", anchor="rt", fill=dim, font=f_small)
     draw.text((x0 - 6, y1), f"{lo:.0f}°", anchor="rb", fill=dim, font=f_small)
@@ -177,11 +171,11 @@ def _stat_cells(data: dict) -> List[Tuple[str, str]]:
 # ---------------------------------------------------------------------------
 
 def render(data: dict, width: int, height: int) -> Image.Image:
-    img   = layouts._make_canvas(width, height)
+    img   = layouts._make_canvas(width, height, texture=False)
     draw  = ImageDraw.Draw(img)
     night = layouts._is_night()
     dim   = layouts._caption_col()
-    ink   = (240, 235, 228) if night else (30, 28, 26)
+    ink   = layouts.ink()
     rule  = layouts._border_col()
     s     = min(width, height) / 480
     f     = lambda size, bold=False: layouts._font(max(9, int(size * s)), bold)
@@ -197,7 +191,7 @@ def render(data: dict, width: int, height: int) -> Image.Image:
     today = date.today()
 
     def paste_icon(kind: str, size: int, x: int, y: int) -> None:
-        ic = icon(kind, size)
+        ic = icon(kind, size, ink, layouts._bg())
         img.paste(ic, (x, y), ic)
 
     # Header
@@ -232,7 +226,7 @@ def render(data: dict, width: int, height: int) -> Image.Image:
         chart_box = (m + pad, int(274 * s), width - m - pad, int(342 * s))
     else:
         chart_box = (m + pad, stats_bottom + int(24 * s), width - m - pad, stats_bottom + int(24 * s) + int(80 * s))
-    _chart(draw, chart_box, data["hourly"], unit, f(12), dim, rule, s)
+    _chart(draw, chart_box, data["hourly"], unit, f(12), dim, rule, s, ink)
 
     # 7-day forecast
     days = data["daily"][:7]

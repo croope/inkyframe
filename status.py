@@ -8,6 +8,7 @@ Preview without hardware or network access:
 
 from __future__ import annotations
 
+import json
 import os
 import shutil
 import socket
@@ -23,8 +24,9 @@ import config
 import frame_state
 import layouts
 from nowplaying import _fit
+from panel import RED
 
-_FLAME   = (200, 60, 40)
+_FLAME   = RED
 _TIMEOUT = 3
 
 # (label, value, ok) — ok=False draws the value in the warning colour
@@ -36,14 +38,19 @@ Section = Tuple[str, List[Row]]
 # Data collection
 # ---------------------------------------------------------------------------
 
-def _probe(url: str, headers: Optional[dict] = None) -> str:
-    """Return "OK", "Bad key" (401/403) or "Unreachable"."""
+def _probe(url: str, headers: Optional[dict] = None, body: Optional[dict] = None) -> str:
+    """Return "OK", "Bad key" (401), "No permission" (403) or "Unreachable"."""
     try:
-        req = urllib.request.Request(url, headers=headers or {})
+        headers = dict(headers or {})
+        data = None
+        if body is not None:
+            data = json.dumps(body).encode()
+            headers["Content-Type"] = "application/json"
+        req = urllib.request.Request(url, data=data, headers=headers)
         with urllib.request.urlopen(req, timeout=_TIMEOUT):
             return "OK"
     except urllib.error.HTTPError as exc:
-        return "Bad key" if exc.code in (401, 403) else f"HTTP {exc.code}"
+        return {401: "Bad key", 403: "No permission"}.get(exc.code, f"HTTP {exc.code}")
     except Exception:
         return "Unreachable"
 
@@ -54,7 +61,9 @@ def _immich() -> str:
         return "Unreachable"
     if not config.IMMICH_API_KEY:
         return "No key set"
-    return _probe(f"{base}/api/users/me", {"x-api-key": config.IMMICH_API_KEY})
+    # A search needs asset.read, which the frame uses anyway; /users/me would need user.read as well
+    return _probe(f"{base}/api/search/random", {"x-api-key": config.IMMICH_API_KEY},
+                  {"type": "IMAGE", "size": 1})
 
 
 def _home_assistant() -> str:
@@ -171,11 +180,11 @@ def collect() -> List[Section]:
 # ---------------------------------------------------------------------------
 
 def render(sections: List[Section], width: int, height: int) -> Image.Image:
-    img   = layouts._make_canvas(width, height)
+    img   = layouts._make_canvas(width, height, texture=False)
     draw  = ImageDraw.Draw(img)
     night = layouts._is_night()
     dim   = layouts._caption_col()
-    ink   = (240, 235, 228) if night else (30, 28, 26)
+    ink   = layouts.ink()
     rule  = layouts._border_col()
     m     = config.MARGIN
     s     = min(width, height) / 480

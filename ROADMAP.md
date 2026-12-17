@@ -12,23 +12,40 @@ Everything from the "bonus screens" discussion and your other thread, in one ord
 1. Review and commit the existing uncommitted work in logical commits: the EXIF, face and location changes from the other thread, plus the controller, forecast, status, weather, calendar and dashboard work from this one.
 2. After you confirm, delete the dead code: `clockface.py`, `weather.py`, `SHOW_WEATHER`, and the OpenWeatherMap key setting. `quotes.py` stays.
 
-**Phase 1: refresh efficiency** (in this order)
+**Phase 1: refresh efficiency** *(done; tested with a fake display, not yet on the Pi)*
 1. **Skip unchanged refresh.** Hash the final rotated image in `_push()` and skip `display.show()` when it matches the last one. Button presses and orientation or mode changes always force a refresh. Two things would stop it working:
    - The paper texture uses random noise, so every render differs. Make it deterministic.
    - The dashboard's "Updated HH:MM" text changes on every refresh. Drop it or exclude it from the hash.
+   - *Done.* The texture now uses a fixed seed and the dashboard no longer shows an update time. A skipped refresh doesn't change "Last refresh" on the Status screen.
 2. **Next-change hints** *(needs step 1).* Replace the fixed refresh times with per-mode hints, using the existing times as a ceiling. The calendar hint is the next event start or end. Now-playing polls fast only while playing. Weather is hourly and the dashboard stays fixed.
+   - *Done in `hints.py`, with one change.* The calendar screen has nothing that changes when an event starts, so its hint is midnight (today's header moves). Weather checks on the hour, and now-playing checks every 30 seconds while music is playing. Hints can only bring a check forward, and unchanged screens cost no panel refresh.
 3. **Quiet hours.** `QUIET_HOURS` in config (start, end, may wrap midnight, optional weekdays). Automatic refreshes skip it and buttons bypass it. Consider one final refresh when the window starts.
+   - *Done.* At the start of the window an info screen is replaced by your photo mode. The timer run in `main.py` also respects it.
 
-**Phase 2: info screens as peeks** *(needs Phase 1 scheduler)*
+**Phase 2: info screens as peeks** *(done; tested with a fake display)*
 - After 30 minutes without a button press, weather, calendar, heating and now-playing return to your last photo mode. Status times out sooner, about 5 minutes. Recipe is exempt.
 
-**Phase 3: Immich improvements** *(inside the existing Immich mode)*
+**Phase 3: Immich improvements** *(done, tested against a fake Immich server; not yet against yours)*
 1. A weighted pool: favourites, on-this-day and a shared "Frame" album, with a memory of recent photos so there are no repeats. Optionally prefer photos matching the frame's orientation.
 2. A rolling cache of about 50 images with background prefetch and offline fallback, instead of one cached file.
 3. For sending photos from your phone, you just add them to the Frame album in the Immich app, with no extra code.
+4. *Not done:* background prefetch (a fetch takes seconds against a ~30 second panel refresh) and the orientation preference. The API key now also needs the `album.read` permission.
 
 **Phase 4: Spectra dithering** *(independent, needs the real panel)*
 - Quantise to the 6-colour palette with Floyd–Steinberg, add a `DITHER` setting, then retune or drop the warmth boost. Compare against `preview.py` renders.
+- What the `inky` library does (read from its 2.8.0 source; check the version on the Pi): `set_image(image, saturation=0.5)` on the 7.3" Spectra 6 display (`inky_e673`) quantises any RGB image with Floyd–Steinberg against a blend of ideal and measured palette colours. The `saturation` argument sets that blend. A palette-mode image with exactly six colours is mapped with no dithering at all, so we can dither the photo ourselves and hand it over pre-quantised.
+- The class chosen by `inky.auto` depends on the board's EEPROM, so confirm on the Pi that it is `inky_e673`.
+
+**Phase 4b: crisp info screens** *(done; checked with the simulation, not yet on the real panel)*
+- `python preview.py <screen> --panel [--day | --night] [--no-texture]` approximates the panel. Its colour values are estimates, so it shows jaggedness and noise, not exact hues.
+- The problem: flat colours outside the six panel colours (grey lines, teal and orange blocks, the charcoal night background) were dithered into speckle and dotted lines.
+- What changed:
+  - `panel.py` holds the six colours and `snap()`, which maps every pixel to the nearest one with no dithering.
+  - The weather, calendar, heating and status screens, and the error screens, draw only in those colours. `_push(..., ui=True)` snaps them and calls `set_image(..., saturation=0.0)`, so the library's palette is exactly the colours drawn and nothing is dithered. A display without a `saturation` option still works.
+  - The night background is pure black and the day background pure white. Secondary text is the same colour as the main text and differs by size. The paper texture is off on info screens.
+  - Icons are drawn at their final size with outlines, so no blended edge pixels appear. The calendar grid is dotted, event blocks are solid blue, red, green or yellow with an outline, and the heating icons use blue (yellow at night) or red when heating.
+  - Photos and the now-playing artwork are untouched and keep the library's dithering.
+- Still to check on the panel: small-text legibility and the real colours.
 
 **Phase 5: Home Assistant control and settings**
 - A small built-in HTTP server in the button service, with a token (the API stays off if none is set). Endpoints are `/status`, `/next`, `/refresh`, `/mode/<name>`, `/orientation`, `/auto-advance`, `/recipe and /settings`.

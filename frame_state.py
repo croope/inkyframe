@@ -64,6 +64,7 @@ def toggle_auto_advance() -> bool:
 
 
 MODES = ("photo", "immich", "dashboard", "nowplaying", "weather", "calendar", "artwork", "status")
+PHOTO_MODES = ("photo", "immich", "artwork")
 
 MODE_LABELS = {
     "photo": "Photos", "immich": "Immich", "dashboard": "Dashboard", "nowplaying": "Now playing",
@@ -71,9 +72,21 @@ MODE_LABELS = {
 }
 
 
+def _with_mode(state: dict, mode: str) -> dict:
+    """State with a new mode; photo modes are remembered as the one to return to."""
+    return {**state, "mode": mode, **({"home_mode": mode} if mode in PHOTO_MODES else {})}
+
+
 @_locked
-def mark_rendered() -> None:
-    _save({**_load(), "last_render": datetime.now().isoformat(timespec="seconds")})
+def mark_rendered(image_hash: str | None = None) -> None:
+    state = {**_load(), "last_render": datetime.now().isoformat(timespec="seconds")}
+    if image_hash is not None:
+        state["image_hash"] = image_hash
+    _save(state)
+
+
+def get_image_hash() -> str | None:
+    return _load().get("image_hash")
 
 
 def get_last_render() -> datetime | None:
@@ -90,13 +103,24 @@ def get_mode() -> str:
 
 @_locked
 def set_mode(mode: str) -> str:
-    _save({**_load(), "mode": mode})
+    _save(_with_mode(_load(), mode))
     return mode
 
 
 def get_previous_mode() -> str:
     """The mode that was active before Status was opened."""
     return _load().get("previous_mode", "photo")
+
+
+def get_home_mode() -> str:
+    """The photo mode last used, which info screens return to."""
+    mode = _load().get("home_mode")
+    return mode if mode in PHOTO_MODES else "photo"
+
+
+@_locked
+def go_home() -> str:
+    return set_mode(get_home_mode())
 
 
 @_locked
@@ -108,7 +132,7 @@ def cycle_mode() -> str:
         # Continue from where we were before Status was opened
         current = state.get("previous_mode", "photo")
     new = cycle[(cycle.index(current) + 1) % len(cycle)] if current in cycle else cycle[0]
-    _save({**state, "mode": new})
+    _save(_with_mode(state, new))
     return new
 
 
@@ -118,7 +142,7 @@ def toggle_status() -> str:
     state = _load()
     if get_mode() == "status":
         new = state.get("previous_mode", "photo")
-        _save({**state, "mode": new})
+        _save(_with_mode(state, new))
         return new
     _save({**state, "previous_mode": get_mode(), "mode": "status"})
     return "status"

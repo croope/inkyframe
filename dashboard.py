@@ -14,10 +14,11 @@ from PIL import Image, ImageDraw
 
 import config
 import layouts
+from panel import BLUE, RED, YELLOW
 
-_FLAME = (200, 60, 40)
+_FLAME = RED
 _WHITE = (255, 255, 255)
-_SS    = 4  # supersampling factor for icons
+_SS    = 1  # icons are drawn at final size so edges stay pure panel colours
 
 # First match wins, so "baby" is checked before "bed"
 _ICON_KEYWORDS = (
@@ -110,11 +111,11 @@ def room_icon(kind: str, size: int, main, accent) -> Image.Image:
 
 
 def render(data: dict, width: int, height: int) -> Image.Image:
-    img    = layouts._make_canvas(width, height)
+    img    = layouts._make_canvas(width, height, texture=False)
     draw   = ImageDraw.Draw(img)
     night  = layouts._is_night()
     dim    = layouts._caption_col()
-    ink    = (240, 235, 228) if night else (30, 28, 26)
+    ink    = layouts.ink()
     rule   = layouts._border_col()
     s      = min(width, height) / 480
     f      = lambda size, bold=False: layouts._font(max(9, int(size * s)), bold)
@@ -125,7 +126,6 @@ def render(data: dict, width: int, height: int) -> Image.Image:
     # Header: matches the weather screen
     draw.text((width // 2, int(14 * s)), "Heating", anchor="ma", fill=ink, font=f(28, True))
     draw.text((width // 2, int(50 * s)), f"{now:%A} {now.day} {now:%B}", anchor="ma", fill=dim, font=f(16))
-    draw.text((m, int(24 * s)), f"Updated {now:%H:%M}", anchor="la", fill=dim, font=f(13))
     outside = data.get("outside")
     if outside:
         draw.text((width - m, int(24 * s)), f"Outside {_fmt(outside['temp'])}", anchor="ra", fill=dim, font=f(15))
@@ -152,7 +152,7 @@ def render(data: dict, width: int, height: int) -> Image.Image:
                                width=2 if heating else 1)
 
         isz = int((44 if narrow else 52) * s)
-        ic  = room_icon(icon_kind(zone["name"]), isz, ink, _FLAME if heating else dim)
+        ic  = room_icon(icon_kind(zone["name"]), isz, ink, _FLAME if heating else (YELLOW if night else BLUE))
         humidity = f"Humidity {zone['humidity']:.0f}%" if zone.get("humidity") is not None else ""
         target   = _fmt(zone["target"])
 
