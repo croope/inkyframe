@@ -54,6 +54,21 @@ Everything from the "bonus screens" discussion and your other thread, in one ord
 - Short pressing B now acts when you release it, because the button also has a hold action.
 - It refreshes the panel about once a minute, much faster than the recommended 180 seconds, so keep demos short.
 
+**Button guide on the Status screen** *(planned, not started; a mock-up exists)*
+- The buttons are hard to read on the physical frame, so the Status screen would show a small guide lined up with them: a pointer, the letter in a circle, the function in bold, and a smaller line below.
+- Layout follows the current orientation:
+  - Portrait: along the top edge, left to right D, C, B, A.
+  - Landscape: down the left edge, top to bottom A, B, C, D, in a narrow strip of about 112 pixels with a divider before the Status columns. The title and second line sit below each button's circle, using the vertical space between the buttons.
+- Text lines:
+  - A: "Next photo" / "or refresh"
+  - B: "Auto-advance" / "hold: Demo"
+  - C: "Rotate" / "now: Portrait" (the current orientation)
+  - D: "Next mode" / "hold: Status"
+- Labels should be small: letters in a circle about 24 pixels across, titles about 11 pixels bold, and the second line about 9–10 pixels. Check legibility on the real panel and raise the sizes if needed.
+- The landscape strip still narrows the Status columns a little, so shorten the values that truncate (disk, current track), or drop the IP line.
+- Open questions: confirm the portrait buttons are along the top edge, measure where each button sits so the labels line up (probably a small setting for the positions), and decide whether the second line for B should show the live state ("Auto: Off") instead of the hold action.
+- The mock-up images are in `%TEMP%\inkyframe_preview` (`buttons_mockup_portrait_panel.png` and `buttons_mockup_landscape_panel.png`), outside the repo.
+
 **Phase 5: Home Assistant control and settings**
 - A small built-in HTTP server in the button service, with a token (the API stays off if none is set). Endpoints are `/status`, `/next`, `/refresh`, `/mode/<name>`, `/orientation`, `/auto-advance`, `/recipe and /settings`.
 - Example HA YAML (`rest_command`, a REST sensor) goes in the module docstring. It's LAN-only.
