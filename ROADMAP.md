@@ -31,6 +31,23 @@ Everything from the "bonus screens" discussion and your other thread, in one ord
 3. For sending photos from your phone, you just add them to the Frame album in the Immich app, with no extra code.
 4. *Not done:* background prefetch (a fetch takes seconds against a ~30 second panel refresh) and the orientation preference. The API key now also needs the `album.read` permission.
 
+**Immich corner label** *(planned, not started)*
+- Immich photos already show a small bottom-right label with the capture date, such as "9 Dec 2019". The wording would depend on how the photo was chosen:
+  - On-this-day photos show "On this day 2024" (the year it was taken).
+  - Favourites, Frame album and random photos show "1st Dec 2025" (day with ordinal, short month, year).
+- Changes:
+  - `_choose()` in `immich.py` returns the source it picked from. The fallback random pick is labelled "random".
+  - `fetch_new()` stores that source with each cached photo, so an offline cached photo keeps its label. Older cache entries without a source show the plain date.
+  - `photo_date()` is replaced by `photo_label()`, with a small ordinal helper for 1st, 2nd, 3rd, 11th–13th, 21st, 22nd, 23rd and 31st.
+  - `render_immich` in `main.py` calls `photo_label()`. It's the only caller.
+- Decisions:
+  - It uses Immich's local capture date, so there's no time-zone off-by-one.
+  - The label reflects how the photo was chosen this time.
+  - Local-folder photos are unchanged.
+  - A location lookup, if enabled, still appears before the label.
+- Open choice: "On this day 2024" as written, or "On this day · 5 years ago".
+- Verification: test with the fake Immich server for each source, the ordinal cases, an offline cached photo, and an old cache entry without a source. The earlier Phase 1–3 tests must still pass, with the `photo_date` check updated.
+
 **Phase 4: Spectra dithering** *(independent, needs the real panel)*
 - Quantise to the 6-colour palette with Floyd–Steinberg, add a `DITHER` setting, then retune or drop the warmth boost. Compare against `preview.py` renders.
 - What the `inky` library does (read from its 2.8.0 source; check the version on the Pi): `set_image(image, saturation=0.5)` on the 7.3" Spectra 6 display (`inky_e673`) quantises any RGB image with Floyd–Steinberg against a blend of ideal and measured palette colours. The `saturation` argument sets that blend. A palette-mode image with exactly six colours is mapped with no dithering at all, so we can dither the photo ourselves and hand it over pre-quantised.
